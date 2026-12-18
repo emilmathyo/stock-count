@@ -87,6 +87,12 @@ function handle(e) {
   if (user.locations.indexOf(loc) < 0 || !ZONES[loc]) return out({ ok: false, error: 'not allowed' });
   const manager = user.role === 'Manager';
 
+  // Interactive report for Managers: one wave (open or closed) with every zone and every counted item.
+  if (req.action === 'report') {
+    if (!manager) return out({ ok: false, error: 'not allowed' });
+    return out(Object.assign({ ok: true }, reportData(ss, sh, loc, String(req.wave || ''))));
+  }
+
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -210,6 +216,24 @@ function openWave(ss, loc) {
     }
   }
   return null;
+}
+
+function reportData(ss, sh, loc, waveId) {
+  const ws = ss.getSheetByName(WAVES_TAB);
+  const last = ws.getLastRow();
+  const all = last < 2 ? [] : ws.getRange(2, 1, last - 1, 9).getValues()
+    .filter(v => String(v[1]) === loc)
+    .map(v => ({ id: String(v[0]), status: String(v[2]), startedBy: String(v[3]), startedAt: iso(v[4]), closedBy: String(v[5]), closedAt: iso(v[6]), url: String(v[8]) }));
+  if (!all.length) return { waves: [], wave: null, zones: [], items: [] };
+  const wave = all.find(w => w.id === waveId) || all[all.length - 1];
+  const zones = zoneRows(ss, wave.id, loc).map(z => ({ zone: z.zone, status: z.status, startedBy: z.startedBy, startedAt: iso(z.startedAt),
+    finishedBy: z.finishedBy, finishedAt: iso(z.finishedAt) }));
+  const n = sh.getLastRow();
+  const items = n < 2 ? [] : sh.getRange(2, 1, n - 1, COLS).getValues()
+    .filter(r => String(r[11]) === wave.id && String(r[0]) === loc)
+    .map(r => ({ zone: String(r[1]), cat: String(r[2]), product: String(r[3]), ref: String(r[4]), variant: String(r[5]),
+      vref: String(r[6]), qty: Number(r[7]) || 0, by: String(r[8]), at: iso(r[9]) }));
+  return { waves: all.map(w => ({ id: w.id, status: w.status, closedAt: w.closedAt })).reverse(), wave: wave, zones: zones, items: items };
 }
 
 function lastReport(ss, loc) {
