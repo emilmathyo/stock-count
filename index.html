@@ -38,13 +38,17 @@ header h1{margin:8px 0 0;font-size:15px;line-height:1.1;font-weight:500;color:#b
 .seg button{background:transparent;color:#fff;font-weight:700;font-size:17px}
 .seg button[aria-pressed=true]{background:#fff;color:#000}
 header :focus-visible{outline-color:#fff}
-.who{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:10px;font-size:16px;font-weight:600}
+.ubar{position:sticky;top:0;z-index:10;background:#000;color:#fff;display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #333;color-scheme:dark}
+.ubar .av{flex:none;width:44px;height:44px;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center;font:700 20px "Space Grotesk",sans-serif}
+.ubar .nm{flex:1;line-height:1.15}
+.ubar small{display:block;color:#bdbdbd;font-size:13px}
+.ubar b{font:700 21px "Space Grotesk",sans-serif}
 .lo{background:none;color:#fff;border:2px solid #fff;min-height:40px;padding:0 14px;font-weight:700;font-size:15px}
 </style>
+<div class="ubar" id="ubar" hidden><span class="av" id="av" aria-hidden="true"></span><span class="nm"><small>Logged in as</small><b id="hello"></b></span><button id="logout" class="lo">Log out</button></div>
 <header><div class="in">
   <div class="brand"><img class="logo" src="logo.png" alt="mathyo tyres"><h1>Stock count</h1></div>
   <div class="seg" id="locs" role="group" aria-label="Where are you counting?"></div>
-  <div class="who"><span id="hello"></span><button id="logout" class="lo">Log out</button></div>
 </div></header>
 
 <style>
@@ -229,7 +233,7 @@ function refresh(){
   const b=$('save');
   if(!sel){return}
   const need=!user?'Log in first':!loc?'Choose the location at the top':!year?'Choose the year':!zone?'Choose the zone':'';
-  b.disabled=!!need||!db||saving;b.textContent=need||(!db?'Saving not available':'Save');
+  b.disabled=!!need||!db||saving;b.textContent=need||(!db?'Saving not available':'Save as '+user.name);
   const w=$('warn');const old=year&&loc&&zone&&rows.get(idOf(year[1],loc,zone));
   if(old){w.hidden=false;w.textContent=`Already counted in ${zone}: ${old.qty} pcs by ${old.by||'someone'}. Saving will replace it.`}else w.hidden=true;
 }
@@ -392,7 +396,7 @@ function drawLocs(){
 let buf='';
 function dots(){[...$('dots').children].forEach((d,i)=>d.classList.toggle('on',i<buf.length))}
 function askPin(msg){buf='';dots();$('pinErr').textContent=msg||'';$('pinBox').hidden=false}
-function onLogin(u){user=u;$('pinBox').hidden=true;$('hello').textContent='Hi '+u.name;drawLocs();db=adapter;pull()}
+function onLogin(u){user=u;$('pinBox').hidden=true;$('hello').textContent=u.name;$('av').textContent=u.name.trim().charAt(0).toUpperCase();$('ubar').hidden=false;drawLocs();db=adapter;pull()}
 async function login(v,silent){
   pin=v;$('pinErr').textContent=silent?'':'Checking…';
   try{const j=await call('login');ls.set('mt_pin',v);onLogin(j.user)}
@@ -404,7 +408,7 @@ $('keys').addEventListener('click',e=>{
   dots();$('pinErr').textContent='';if(buf.length===4){const v=buf;buf='';setTimeout(()=>{dots();login(v)},150)}
 });
 addEventListener('keydown',e=>{if($('pinBox').hidden)return;const k=/^\d$/.test(e.key)?e.key:e.key==='Backspace'?'b':null;if(k)$('keys').querySelector(`[data-k="${k}"]`).click()});
-function logout(msg){pin='';user=null;db=null;ls.set('mt_pin','');rows=new Map();$('hello').textContent='';$('locs').innerHTML='';loc='';back();renderDone();askPin(msg)}
+function logout(msg){pin='';user=null;db=null;ls.set('mt_pin','');rows=new Map();$('hello').textContent='';$('ubar').hidden=true;$('locs').innerHTML='';loc='';back();renderDone();askPin(msg)}
 $('logout').addEventListener('click',()=>logout());
 if(!API){offline('This app is not connected to the Google Sheet yet.');$('pinErr').textContent='App not connected yet.'}
 else if(pin){login(pin,true)}else askPin();
