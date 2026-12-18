@@ -81,12 +81,14 @@ header :focus-visible{outline-color:#fff}
 .now b{display:block;font:700 26px/1.1 "Space Grotesk",sans-serif;margin:2px 0 10px}
 .now button{width:100%;background:var(--bg);color:var(--ink);font-weight:700;font-size:18px;min-height:56px}
 .wide{width:100%;margin-top:12px}
-#ask{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:25;display:grid;place-items:center;padding:20px}
-#ask .box{background:var(--bg);color:var(--ink);border-radius:18px;padding:20px;max-width:380px;width:100%}
+#ask{position:fixed;inset:0;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);z-index:25;display:grid;place-items:center;padding:20px;color-scheme:dark;animation:fade .18s ease-out}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+#ask .box{background:linear-gradient(160deg,#2e2e2e 0%,#151515 55%,#0a0a0a 100%);color:#fff;border:1px solid rgba(255,255,255,.16);box-shadow:0 1px 0 rgba(255,255,255,.12) inset,0 24px 60px rgba(0,0,0,.55),0 0 48px rgba(255,255,255,.07);border-radius:22px;padding:22px;max-width:380px;width:100%;animation:rise .22s ease-out}
 #ask h3{font:700 21px/1.2 "Space Grotesk",sans-serif;margin:0 0 8px}
-#ask p{margin:0 0 16px;white-space:pre-line}
+#ask p{margin:0 0 16px;white-space:pre-line;color:#cfcfcf}
 #ask button{width:100%;min-height:54px;font-weight:700;font-size:17px;margin-top:8px}
-#askOk{background:var(--ink);color:var(--bg)}#askNo{background:var(--card);color:var(--ink)}
+#askOk{background:linear-gradient(180deg,#ffffff 0%,#dcdcdc 100%);color:#000;box-shadow:0 6px 20px rgba(255,255,255,.12)}#askNo{background:rgba(255,255,255,.07);color:#fff;border:1px solid rgba(255,255,255,.16)}
 </style>
 <div id="wave"></div>
 <div id="countArea" hidden>
@@ -160,8 +162,9 @@ header :focus-visible{outline-color:#fff}
 </section>
 
 <style>
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:14px 18px;border-radius:14px;font-weight:600;max-width:92vw;z-index:9;box-shadow:0 6px 24px rgba(0,0,0,.25)}
-#toast.err{background:var(--bg);color:var(--ink);border:3px solid var(--ink)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;max-width:min(92vw,420px);text-align:center;background:linear-gradient(160deg,#2e2e2e 0%,#151515 55%,#0a0a0a 100%);color:#fff;border:1px solid rgba(255,255,255,.16);padding:14px 18px;border-radius:16px;font-weight:600;max-width:92vw;z-index:30;box-shadow:0 1px 0 rgba(255,255,255,.12) inset,0 24px 60px rgba(0,0,0,.55),0 0 48px rgba(255,255,255,.07);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#toast.err{border:2px solid #fff}
+#toast.err::before{content:"! ";font-weight:800}
 .listhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:34px;border-top:2px solid var(--line);padding-top:14px}
 .listhead h2{margin:0;font-size:22px}
 #sum{color:var(--mute);font-size:15px}
@@ -184,7 +187,7 @@ header :focus-visible{outline-color:#fff}
 </div>
 </main>
 <style>
-#pinBox{position:fixed;inset:0;background:#000;color:#fff;z-index:20;display:grid;place-items:center;padding:24px;color-scheme:dark;overflow:auto}
+#pinBox{position:fixed;inset:0;background:radial-gradient(120% 70% at 50% 0%,#2c2c2c 0%,#0e0e0e 55%,#000 100%);color:#fff;z-index:20;display:grid;place-items:center;padding:24px;color-scheme:dark;overflow:auto}
 #pinBox .in{width:100%;max-width:330px;text-align:center}
 #pinBox h2{font-size:22px;margin:22px 0 16px;font-family:"Space Grotesk",sans-serif}
 .dots{display:flex;justify-content:center;gap:16px;margin-bottom:10px}
@@ -192,27 +195,27 @@ header :focus-visible{outline-color:#fff}
 .dots i.on{background:#fff}
 #pinErr{min-height:1.5em;margin:4px 0 12px;font-weight:600}
 .keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.keys button{background:#1f1f1f;color:#fff;font-size:30px;font-weight:700;min-height:72px;border-radius:18px;font-family:"Space Grotesk",sans-serif}
-.keys button:active{background:#fff;color:#000}
+.keys button{background:linear-gradient(180deg,#2a2a2a,#171717);border:1px solid rgba(255,255,255,.09);box-shadow:0 1px 0 rgba(255,255,255,.08) inset;color:#fff;font-size:30px;font-weight:700;min-height:72px;border-radius:18px;font-family:"Space Grotesk",sans-serif}
+.keys button:active{background:linear-gradient(180deg,#ffffff 0%,#dcdcdc 100%);color:#000}
 .keys .sm{font-size:16px;background:none}
 </style>
 <div id="pinBox"><div class="in"><img class="logo" src="logo.png" alt="mathyo tyres"><h2>Enter your PIN</h2>
 <div class="dots" id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p id="pinErr" role="status"></p>
 <div class="keys" id="keys"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button class="sm" data-k="c">Clear</button><button data-k="0">0</button><button class="sm" data-k="b" aria-label="Delete">&larr;</button></div></div></div>
 <style>
-#shopBox{position:fixed;inset:0;background:#000;color:#fff;z-index:19;display:grid;place-items:center;padding:24px;color-scheme:dark;overflow:auto}
+#shopBox{position:fixed;inset:0;background:radial-gradient(120% 70% at 50% 0%,#2c2c2c 0%,#0e0e0e 55%,#000 100%);color:#fff;z-index:19;display:grid;place-items:center;padding:24px;color-scheme:dark;overflow:auto}
 #shopBox .in{width:100%;max-width:360px;text-align:center}
 #shopBox h2{font-size:24px;margin:22px 0 8px;font-family:"Space Grotesk",sans-serif}
 #shopNote{color:#bdbdbd;margin:0 0 18px;min-height:1.2em}
 #shopList{display:grid;gap:12px}
-#shopList button{background:#fff;color:#000;font:700 24px "Space Grotesk",sans-serif;min-height:76px;border-radius:18px}
+#shopList button{background:linear-gradient(180deg,#ffffff 0%,#dcdcdc 100%);box-shadow:0 8px 28px rgba(255,255,255,.12);color:#000;font:700 24px "Space Grotesk",sans-serif;min-height:76px;border-radius:18px}
 #shopCancel{margin-top:18px;background:none;color:#fff;text-decoration:underline;font-weight:700}
 </style>
 <div id="shopBox" hidden><div class="in"><img class="logo" src="logo.png" alt="mathyo tyres"><h2 id="shopQ">Where are you counting now?</h2><p id="shopNote"></p><div id="shopList"></div><button id="shopCancel" hidden>Cancel – stay here</button></div></div>
 <div id="ask" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT"></h3><p id="askP"></p><button id="askOk"></button><button id="askNo">Cancel</button></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=8"></script>
+<script src="config.js?v=9"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
