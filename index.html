@@ -125,11 +125,11 @@ header :focus-visible{outline-color:#fff}
 </style>
 <section id="pick" hidden>
   <div class="top"><div><h2 id="pName"></h2><p id="pRef"></p></div><button class="link" id="change">Change</button></div>
-  <div class="step">2 · Year</div>
+  <div class="step" id="yearStep">Year</div>
   <div class="row" id="years"></div>
-  <div class="step">3 · How many?</div>
+  <div class="step">How many?</div>
   <div class="qty"><button id="minus" aria-label="One less">−</button><input id="qty" type="number" inputmode="numeric" min="0" value="1" aria-label="Quantity"><button id="plus" aria-label="One more">+</button></div>
-  <div class="step">4 · Zone</div>
+  <div class="step">Zone</div>
   <div class="zones" id="zones"></div>
   <div id="warn" hidden></div>
   <button id="save">Save</button>
@@ -211,7 +211,7 @@ function setKind(k){
   kind=k;ls.set('mt_kind',k);for(const b of $('kind').children)b.setAttribute('aria-pressed',b.dataset.k===k);
   $('findStep').textContent=k==='T'?'1 · Find the tyre':'1 · Find the battery';
   $('q').placeholder=k==='T'?'Size or brand, e.g. 205 55 16 michelin':'Size code or brand, e.g. 48D26';
-  $('addBtn').hidden=k!=='T';if(sel)back();$('q').value='';search();title();renderDone();
+  $('addBtn').textContent=k==='T'?'Tyre not in the list? Add it':'Battery not in the list? Add it';if(sel)back();$('q').value='';search();title();renderDone();
 }
 $('kind').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.k!==kind)setKind(b.dataset.k)});
 setLoc('');
@@ -232,7 +232,7 @@ function search(){
   if(!toks.length){ul.innerHTML='';if(items.length)$('status').textContent=items.filter(i=>i.c===kind).length.toLocaleString()+' '+kindName().toLowerCase()+' in the list. Type a size or brand.';return}
   const hit=[];let n=0;
   for(const it of items){if(it.c===kind&&toks.every(t=>it.key.includes(t))){n++;if(hit.length<40)hit.push(it)}}
-  $('status').textContent=n?(n>40?n+' found. Showing 40 – type more to narrow down.':n+' found. Tap one.'):(kind==='T'?'Nothing found. Check the size, or tap “Tyre not in the list? Add it” below.':'Nothing found. Check the size code or the brand.');
+  $('status').textContent=n?(n>40?n+' found. Showing 40 – type more to narrow down.':n+' found. Tap one.'):(kind==='T'?'Nothing found. Check the size, or tap “Tyre not in the list? Add it” below.':'Nothing found. Check the size code, or tap “Battery not in the list? Add it” below.');
   ul.innerHTML=hit.map(it=>`<li><button data-r="${esc(it.ref)}"><b>${esc(it.name)}</b><small>${esc(it.ref)} · ${it.vars.map(v=>esc(v[0])).join(', ')}</small></button></li>`).join('');
 }
 $('q').addEventListener('input',search);
@@ -240,8 +240,9 @@ $('results').addEventListener('click',e=>{const b=e.target.closest('button');if(
 
 function choose(it){
   sel=it;year=it.vars.length===1?it.vars[0]:null;
-  $('pName').textContent=it.name;$('pRef').textContent=it.isNew?'NEW tyre – office will add it to the product list':it.ref;
+  $('pName').textContent=it.name;$('pRef').textContent=it.isNew?(it.c==='B'?'NEW battery':'NEW tyre')+' – office will add it to the product list':it.ref;
   $('years').innerHTML=it.vars.map((v,i)=>`<button class="chip" data-i="${i}" aria-pressed="${year===v}">${esc(v[0])}${v[2]?' (new)':''}</button>`).join('');
+  $('yearStep').hidden=$('years').hidden=it.c==='B';
   $('qty').value=1;paintZ();
   $('find').hidden=true;$('pick').hidden=false;window.scrollTo(0,0);refresh();
 }
@@ -276,18 +277,79 @@ $('save').addEventListener('click',async()=>{
 let tt;function toast(m,err){const t=$('toast');t.textContent=m;t.className=err?'err':'';t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3200)}
 
 /* add a missing tyre, step by step */
-const STEPS=['size','brand','pattern','lisr','year','check'];const W={};let wStep=0;
+const TSTEPS=['size','brand','pattern','lisr','year','check'],BSTEPS=['bsize','bbrand','bah','btech','bcheck'];let STEPS=TSTEPS;const W={};let wStep=0;
+const bats=()=>items.filter(i=>i.c==='B');
+const ahOf=n=>((String(n).match(/(\d+)\s*Ah/i)||[])[1]||'');
+const techOf=n=>((String(n).match(/\b(EFB|AGM)\b/i)||[])[1]||'').toUpperCase();
 const tyres=()=>items.filter(i=>i.c==='T');
 const uniq=a=>[...new Set(a.filter(Boolean))];
 const LISR=/^\d{2,3}(\/\d{2,3})?(ZR|[JKLMNPQRSTUHVWYZ])$/;
-function openAdd(){for(const k in W)delete W[k];wStep=0;W.size=$('q').value.trim().toUpperCase();W.size=tyres().some(i=>i.sz===W.size)?W.size:'';$('find').hidden=true;$('add').hidden=false;drawW();window.scrollTo(0,0)}
+function openAdd(){for(const k in W)delete W[k];wStep=0;STEPS=kind==='B'?BSTEPS:TSTEPS;W.size=$('q').value.trim().toUpperCase();W.size=(kind==='B'?bats():tyres()).some(i=>i.sz===W.size)?W.size:'';$('find').hidden=true;$('add').hidden=false;drawW();window.scrollTo(0,0)}
 function closeAdd(){$('add').hidden=true;$('find').hidden=false}
 function go(n){wStep=Math.max(0,Math.min(STEPS.length-1,n));drawW();window.scrollTo(0,0)}
-function sum(){const p=[W.size,W.lisr,W.brand,W.pattern].filter(Boolean);return p.length?p.map(esc).join(' '):''}
+function sum(){const p=(kind==='B'?[W.size,W.ah?W.ah+'Ah':'',W.brand,W.tech&&W.tech!=='Normal'?W.tech:'']:[W.size,W.lisr,W.brand,W.pattern]).filter(Boolean);return p.length?p.map(esc).join(' '):''}
 function drawW(){
   const s=STEPS[wStep],b=$('wBody');$('wStep').textContent=`Step ${wStep+1} of ${STEPS.length}`;$('wBack').textContent=wStep?'\u2039 Back':'Cancel';
   $('wSum').innerHTML=sum();$('wSum').hidden=!sum();
-  if(s==='size'){
+  if(s==='bsize'){
+    if(W.manual){
+      b.innerHTML=`<h3>Type the size code from the battery</h3><p class="hint">Letters and numbers only, as printed. Examples: 48D26L, DIN74, NS40ZL</p><input id="mB" autocomplete="off" autocapitalize="characters" value="${esc(W.mB||'')}"><p class="err" id="mErr"></p><button class="next" id="mNext">Next</button><button class="link" id="mList">Back to the size list</button>`;
+      $('mList').onclick=()=>{W.manual=false;drawW()};
+      $('mNext').onclick=()=>{const v=$('mB').value.trim().toUpperCase().replace(/\s+/g,'');W.mB=v;
+        if(!/^[A-Z0-9][A-Z0-9-]{1,11}$/.test(v)||!/\d/.test(v)){$('mErr').textContent='Type the code exactly as on the battery, e.g. 48D26L.';return}
+        const same=uniq(bats().map(i=>i.sz)).find(z=>z===v);W.size=same||v;go(1)};
+      return;
+    }
+    b.innerHTML=`<h3>What size code is on the battery?</h3><p class="hint">Type part of it. Example: 48D26L \u2192 <b>48d26</b></p><input id="wq" autocomplete="off" autocapitalize="characters" placeholder="48d26" value="${esc(W.sq||'')}"><div class="grid" id="wl"></div><button class="link" id="mOpen">My size code is not in this list</button>`;
+    const all=uniq(bats().map(i=>i.sz)).filter(z=>/\d/.test(z)).sort();
+    const paint=()=>{const t=norm($('wq').value);W.sq=$('wq').value;const m=t?all.filter(z=>norm(z).includes(t)):[];
+      $('wl').innerHTML=t?(m.slice(0,30).map(z=>`<button class="chip" data-z="${esc(z)}" aria-pressed="${W.size===z}">${esc(z)}</button>`).join('')||'<p class="hint">No size code like this in the list.</p>'):(W.size?`<button class="chip" data-z="${esc(W.size)}" aria-pressed="true">${esc(W.size)}</button>`:'')};
+    $('wq').oninput=paint;paint();
+    $('wl').onclick=e=>{const x=e.target.closest('button');if(!x)return;W.size=x.dataset.z;go(1)};
+    $('mOpen').onclick=()=>{W.manual=true;drawW()};
+  }
+  else if(s==='bbrand'){
+    const all=uniq(bats().map(i=>i.brand)).sort((a,c)=>a.localeCompare(c));
+    if(W.otherBrand){
+      b.innerHTML=`<h3>Type the brand name</h3><p class="hint">Write it exactly as on the battery. Example: Varta</p><input id="ob" autocomplete="off" value="${esc(W.brand||'')}"><p class="err" id="obErr"></p><button class="next" id="obNext">Next</button><button class="link" id="obList">Back to the brand list</button>`;
+      $('obList').onclick=()=>{W.otherBrand=false;drawW()};
+      $('obNext').onclick=()=>{const v=$('ob').value.trim().replace(/\s+/g,' ');if(v.length<2||!/[a-z]/i.test(v)){$('obErr').textContent='Type the brand name (at least 2 letters).';return}const same=all.find(x=>norm(x)===norm(v));W.brand=same||v;go(2)};
+      return;
+    }
+    b.innerHTML=`<h3>Which brand?</h3><div class="grid" id="bl">${all.map(x=>`<button class="chip" data-b="${esc(x)}" aria-pressed="${W.brand===x}">${esc(x)}</button>`).join('')}</div><button class="link" id="obOpen">Brand is not in this list</button>`;
+    $('bl').onclick=e=>{const x=e.target.closest('button');if(!x)return;W.brand=x.dataset.b;go(2)};
+    $('obOpen').onclick=()=>{W.otherBrand=true;W.brand='';drawW()};
+  }
+  else if(s==='bah'){
+    const known=uniq(bats().filter(i=>i.sz===W.size).map(i=>ahOf(i.name))).sort((a,c)=>a-c);
+    b.innerHTML=`<h3>Capacity (Ah)</h3><p class="hint">Printed on the battery, a number before <b>Ah</b>. Example: 50Ah \u2192 50</p><div class="grid" id="al">${known.map(x=>`<button class="chip" data-a="${x}" aria-pressed="${W.ah===x}">${x} Ah</button>`).join('')}</div><input id="aq" inputmode="numeric" maxlength="3" placeholder="Or type it, e.g. 50" value="${esc(W.ah||'')}"><p class="err" id="aErr"></p><button class="next" id="aNext">Next</button>`;
+    $('al').onclick=e=>{const x=e.target.closest('button');if(!x)return;W.ah=x.dataset.a;go(3)};
+    $('aNext').onclick=()=>{const v=$('aq').value.trim();if(!/^\d{2,3}$/.test(v)||+v<20||+v>250){$('aErr').textContent='Type the Ah number, between 20 and 250.';return}W.ah=String(+v);go(3)};
+  }
+  else if(s==='btech'){
+    b.innerHTML=`<h3>Battery type</h3><p class="hint">Look for <b>EFB</b> or <b>AGM</b> on the label. None of them? Choose Normal.</p><div class="grid" id="tl">${['Normal','EFB','AGM'].map(x=>`<button class="chip" data-t="${x}" aria-pressed="${W.tech===x}">${x}</button>`).join('')}</div>`;
+    $('tl').onclick=e=>{const x=e.target.closest('button');if(!x)return;W.tech=x.dataset.t;go(4)};
+  }
+  else if(s==='bcheck'){
+    const tech=W.tech==='Normal'?'':W.tech;
+    const name=`${W.size} ${W.ah}Ah ${W.brand}${tech?' '+tech:''}`;
+    const same=bats().filter(i=>i.sz===W.size&&norm(i.brand)===norm(W.brand)&&techOf(i.name)===tech);
+    const exact=same.filter(i=>ahOf(i.name)===W.ah||!ahOf(i.name));
+    if(same.length&&!W.forceNew){
+      b.innerHTML=`<h3>This battery may already be in the list</h3><p class="hint">If one of these is your battery, tap it. It keeps the stock correct.</p><div class="grid" id="dl" style="grid-template-columns:1fr">${(exact.length?exact:same).map(i=>`<button class="pickrow" data-r="${esc(i.ref)}"><b>${esc(i.name)}</b><small>${esc(i.ref)}</small></button>`).join('')}</div><button class="link" id="dNo">No, my battery is different</button>`;
+      $('dl').onclick=e=>{const x=e.target.closest('button');if(!x)return;const it=items.find(i=>i.ref===x.dataset.r);if(it){closeAdd();choose(it)}};
+      $('dNo').onclick=()=>{W.forceNew=true;drawW()};
+      return;
+    }
+    b.innerHTML=`<h3>Check with the battery</h3><p class="hint">Is everything the same as on the battery?</p><div class="bigname">${esc(name)}</div><dl class="facts"><dt>Size code</dt><dd>${esc(W.size)}</dd><dt>Capacity</dt><dd>${esc(W.ah)} Ah</dd><dt>Brand</dt><dd>${esc(W.brand)}</dd><dt>Type</dt><dd>${esc(W.tech)}</dd></dl><button class="next" id="cYes">Yes, all correct</button><button class="link" id="cNo">Something is wrong \u2013 start again</button>`;
+    $('cNo').onclick=()=>{for(const k in W)delete W[k];go(0)};
+    $('cYes').onclick=()=>{
+      const ref='NEW-B-'+(W.size+'-'+W.ah+'-'+W.brand+'-'+tech).toUpperCase().replace(/[^A-Z0-9]+/g,'').slice(0,46);
+      const it={c:'B',name,ref,brand:W.brand,pattern:'',sz:W.size,ls:W.ah+'Ah',isNew:true,vars:[['Standard',ref,'new']],key:''};
+      closeAdd();choose(it);
+    };
+  }
+  else if(s==='size'){
     if(W.manual){
       b.innerHTML=`<h3>Type the size from the tyre</h3><p class="hint">Example: <b>205/55R16</b> \u2192 205, 55, 16</p>
       <div class="three"><label>Width<input id="mW" inputmode="numeric" maxlength="3" placeholder="205" value="${esc(W.mW||'')}"></label><label>Ratio<input id="mR" inputmode="numeric" maxlength="2" placeholder="55" value="${esc(W.mR||'')}"></label><label>Rim<input id="mRim" inputmode="numeric" maxlength="2" placeholder="16" value="${esc(W.mRim||'')}"></label></div>
@@ -370,7 +432,7 @@ function useExisting(it){
   closeAdd();choose(use);year=v;for(const c of $('years').children)c.setAttribute('aria-pressed',use.vars[+c.dataset.i]===v);refresh();
 }
 $('addBtn').addEventListener('click',openAdd);
-$('wBack').addEventListener('click',()=>{if(!wStep){closeAdd();return}if(STEPS[wStep]==='check')W.forceNew=false;go(wStep-1)});
+$('wBack').addEventListener('click',()=>{if(!wStep){closeAdd();return}if(/check/.test(STEPS[wStep]))W.forceNew=false;go(wStep-1)});
 
 /* saved list */
 function renderDone(){
