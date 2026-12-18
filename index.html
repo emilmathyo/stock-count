@@ -113,7 +113,7 @@ header :focus-visible{outline-color:#fff}
 <section id="find">
   <div class="step" id="findStep">1 · Find the tyre</div>
   <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Size or brand, e.g. 205 55 16 michelin" aria-label="Search products">
-  <div id="status">Loading product list…</div>
+  <div id="status"><span class="ldi"><span class="tyre"></span>Loading the tyre list…</span><div class="pbar"><i style="width:3%"></i></div></div>
   <ul id="results"></ul>
   <button class="addnew" id="addBtn">Tyre not in the list? Add it</button>
 </section>
@@ -323,13 +323,28 @@ details>summary.zlink::after{content:"▾"}details[open]>summary.zlink::after{co
 .ck .done button{min-height:40px;padding:0 14px!important}
 #rep .rh button,#chk .rh button{border:2px solid #fff;border-radius:12px;padding:0 12px;min-height:40px}
 .top .link{flex:none}
+
+/* loading: a spinning tyre */
+.tyre{display:inline-block;width:22px;height:22px;flex:none;vertical-align:middle;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='19' fill='none' stroke='%23888' stroke-width='8'/%3E%3Cg stroke='%230a0a0a' stroke-width='2.4'%3E%3Cpath d='M24 2v8M24 38v8M2 24h8M38 24h8M8.4 8.4l5.7 5.7M33.9 33.9l5.7 5.7M8.4 39.6l5.7-5.7M33.9 14.1l5.7-5.7'/%3E%3C/g%3E%3Ccircle cx='24' cy='24' r='9' fill='%23d9d9d9'/%3E%3Ccircle cx='24' cy='24' r='3' fill='%230a0a0a'/%3E%3C/svg%3E");animation:roll .9s linear infinite}
+.tyre.big{width:56px;height:56px}
+@keyframes roll{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.tyre{animation:roll 2.5s linear infinite!important}}
+.ld{display:flex;flex-direction:column;align-items:center;gap:12px;padding:40px 10px;color:var(--mute);font-weight:600;font-size:15px;text-align:center}
+.ldi{display:inline-flex;align-items:center;gap:8px}
+.pbar{height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:8px}.pbar i{display:block;height:100%;background:var(--ink);border-radius:9px;transition:width .2s}
+#busy{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(0,0,0,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#busy[hidden]{display:none}
+#busy .bx{display:flex;flex-direction:column;align-items:center;gap:14px;padding:26px 30px;border-radius:20px;color:#fff;background:linear-gradient(160deg,#2e2e2e 0%,#151515 55%,#0a0a0a 100%);border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 60px rgba(0,0,0,.6);min-width:200px}
+#busy b{font-size:16px}
+#save .tyre{margin-right:8px}
 </style>
 <div id="rep" hidden><div class="rh"><button id="repX">‹ Back</button><b id="repTitle">Report</b><select id="repWave" aria-label="Choose a count wave"></select></div><div id="repBody"></div></div>
 <div id="chk" hidden><div class="rh"><button id="chkX">‹ Back</button><b id="chkTitle">Check</b></div><div id="chkBody"></div></div>
 <div id="ask" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT"></h3><p id="askP"></p><button id="askOk"></button><button id="askNo">Cancel</button></div></div>
+<div id="busy" hidden><div class="bx"><span class="tyre big"></span><b id="busyT">Please wait…</b></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=30"></script>
+<script src="config.js?v=31"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -367,7 +382,8 @@ setKind(kind);
 /* products */
 fetch('products.json').then(async r=>{
   const rd=r.body.getReader();const parts=[];let got=0;
-  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('status').textContent='Loading product list… '+Math.round(got/1024)+' KB'}
+  const total=+r.headers?.get?.('content-length')||1100000;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;const b=document.querySelector('#status .pbar i');if(b)b.style.width=Math.min(98,Math.round(got/total*100))+'%'}
   const txt=new TextDecoder().decode(await new Blob(parts).arrayBuffer());
   items=JSON.parse(txt).map(([c,name,ref,brand,size,vars,pattern])=>({c,name,ref,brand,vars:vars.map(v=>typeof v==='string'?[v,ref+'-'+v.slice(-2)]:v),pattern:pattern||'',sz:name.split(' ')[0],ls:name.split(' ')[1]||'',key:norm(name)+' '+norm(size)+' '+norm(ref)+' '+name.toLowerCase()}));
   loaded=true;idxC=null;mergeAdded();
@@ -459,7 +475,7 @@ function refresh(){
   if(!sel){return}
   const zone=curZone(),wave=wv();
   const need=!user?'Log in first':!loc?'Choose the shop at the top':!zone?'No zone open – start a zone first':!year?'Choose the year':'';
-  b.disabled=!!need||!db||saving;b.textContent=need||(!db?'Saving not available':editing?'Save changes':'Save');
+  b.disabled=!!need||!db||saving;if(saving)b.innerHTML='<span class="tyre"></span>Saving…';else b.textContent=need||(!db?'Saving not available':editing?'Save changes':'Save');
   const w=$('warn');const old0=year&&loc&&zone&&wave&&rows.get(idOf(year[1],loc,zone,wave.id)),old=old0||null;
   if(old&&!(editing&&old.key===editing.id)){w.hidden=false;w.textContent=`Already counted: ${old.qty} pcs. Saving replaces it.`}else w.hidden=true;
 }
@@ -666,7 +682,7 @@ function renderDone(){
   const pcs=all.reduce((s,[,r])=>s+(+r.qty||0),0);
   $('sum').textContent=all.length?`${all.length} items · ${pcs} pcs`:'';
   const list=showAll?all:all.slice(0,30);$('more').hidden=all.length<=30||showAll;
-  $('done').innerHTML=list.length?list.map(([id,r])=>{const iss=loaded&&!checks[sigOf(r)]?rowIssues(r).out:[];return `<li class="${iss.length?'flag':''}"><span class="n">${esc(r.qty)}${iss.length?`<button class="fl" data-chk="${esc(r.zone)}" aria-label="Check this">!</button>`:''}</span><span class="t">${esc(r.product)} · ${esc(r.variant)}${r.isNew?'<span class="newtag">'+esc(r.isNew)+'</span>':''}<small>${r.zone?esc(r.zone)+' · ':''}${esc(r.by)} · ${esc(new Date(r.at).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</small>${iss.length?`<em class="why">${esc(iss[0])}${iss.length>1?' (+'+(iss.length-1)+' more)':''}</em>`:''}</span><span class="acts"><button class="del edit" data-e="${esc(id)}" aria-label="Edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M13.5 6.5l4 4" stroke="currentColor" stroke-width="2.2"/></svg></button><button class="del" data-id="${esc(id)}" aria-label="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span></li>`}).join(''):`<li style="display:block;color:var(--mute)">${db?'Nothing counted in this zone yet.':'Connecting…'}</li>`;
+  $('done').innerHTML=list.length?list.map(([id,r])=>{const iss=loaded&&!checks[sigOf(r)]?rowIssues(r).out:[];return `<li class="${iss.length?'flag':''}"><span class="n">${esc(r.qty)}${iss.length?`<button class="fl" data-chk="${esc(r.zone)}" aria-label="Check this">!</button>`:''}</span><span class="t">${esc(r.product)} · ${esc(r.variant)}${r.isNew?'<span class="newtag">'+esc(r.isNew)+'</span>':''}<small>${r.zone?esc(r.zone)+' · ':''}${esc(r.by)} · ${esc(new Date(r.at).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</small>${iss.length?`<em class="why">${esc(iss[0])}${iss.length>1?' (+'+(iss.length-1)+' more)':''}</em>`:''}</span><span class="acts"><button class="del edit" data-e="${esc(id)}" aria-label="Edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M13.5 6.5l4 4" stroke="currentColor" stroke-width="2.2"/></svg></button><button class="del" data-id="${esc(id)}" aria-label="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span></li>`}).join(''):`<li style="display:block;color:var(--mute)">${db?'Nothing counted in this zone yet.':'<span class="ldi"><span class="tyre"></span>Connecting…</span>'}</li>`;
 }
 $('more').addEventListener('click',()=>{showAll=true;renderDone()});
 $('done').addEventListener('click',async e=>{
@@ -708,7 +724,14 @@ renderDone();
 /* google sheet backend */
 const API=(window.MT_API||'').trim();let tok=ls.get('mt_tok')||'',exp=+(ls.get('mt_exp')||0),pulling=false;ls.set('mt_pin','');
 const jget=k=>{try{return JSON.parse(ls.get(k)||'null')}catch(e){return null}};
+const ld=t=>`<div class="ld"><span class="tyre big"></span><span>${t}</span></div>`;
+const BUSY={startWave:'Starting the count…',closeWave:'Closing the count and making the report…',startZone:'Starting the zone…',finishZone:'Finishing the zone…',reopenZone:'Reopening the zone…',delete:'Deleting…',check:'Saving…'};
+let busyT=0;
 async function call(action,data){
+  if(BUSY[action]){clearTimeout(busyT);busyT=setTimeout(()=>{$('busyT').textContent=BUSY[action];$('busy').hidden=false},250)}
+  try{return await call0(action,data)}finally{if(BUSY[action]){clearTimeout(busyT);$('busy').hidden=true}}
+}
+async function call0(action,data){
   let r;try{r=await fetch(API,{method:'POST',cache:'no-store',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action,token:tok},data||{}))})}catch(e){throw new Error('net')}
   const t=await r.text();let j;
   try{j=JSON.parse(t)}catch(e){const m=t.match(/<title>([^<]*)<\/title>/i);throw new Error('server: '+((m&&m[1])||t.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim()).slice(0,140))}
@@ -869,7 +892,7 @@ $('chkBody').addEventListener('click',async e=>{
 let R=null,mode='report';const rf={kind:'all',zone:'',q:'',sort:'zone',max:150};
 let fromDash=false;
 async function openReport(wave,zone,viaDash){
-  fromDash=!!viaDash;mode='report';$('rep').hidden=false;openLayer('rep');$('repWave').hidden=false;$('repTitle').textContent='Report';$('repBody').innerHTML='<p class="rs" style="margin-top:20px">Loading report…</p>';$('rep').scrollTo(0,0);
+  fromDash=!!viaDash;mode='report';$('rep').hidden=false;openLayer('rep');$('repWave').hidden=false;$('repTitle').textContent='Report';$('repBody').innerHTML=ld('Loading the report…');$('rep').scrollTo(0,0);
   try{R=await call('report',{loc,wave});rf.kind='all';rf.zone=zone||'';rf.q='';rf.max=150;drawReport()}
   catch(e){$('repBody').innerHTML='<p class="rs" style="margin-top:20px">Could not load the report. '+esc(e.message==='net'?'Check internet.':e.message)+'</p>'}
 }
@@ -942,7 +965,7 @@ let repT;$('repBody').addEventListener('input',e=>{if(e.target.id!=='repQ')retur
 /* dashboard (managers): every wave and the stock in each zone */
 let D=null,dsort='zone';
 async function openDash(){
-  fromDash=false;$('rep').hidden=false;openLayer('rep');$('repWave').hidden=true;$('repTitle').textContent='Dashboard';$('repBody').innerHTML='<p class="rs" style="margin-top:20px">Loading dashboard…</p>';$('rep').scrollTo(0,0);
+  fromDash=false;$('rep').hidden=false;openLayer('rep');$('repWave').hidden=true;$('repTitle').textContent='Dashboard';$('repBody').innerHTML=ld('Loading the dashboard…');$('rep').scrollTo(0,0);
   mode='dash';
   try{D=await call('dashboard',{loc});drawDash()}
   catch(e){$('repBody').innerHTML='<p class="rs" style="margin-top:20px">Could not load the dashboard. '+esc(e.message==='net'?'Check internet.':e.message)+'</p>'}
@@ -1033,7 +1056,7 @@ $('wave').addEventListener('click',async e=>{
 });
 function onLogin(u,list,fresh,wvs){user=u;waves=wvs||{};document.querySelector('.shop .lbl').textContent=u.role==='Manager'?'Managing':'Shop';$('pinBox').hidden=true;$('hello').textContent=u.name;$('av').textContent=u.name.trim().charAt(0).toUpperCase();$('ubar').hidden=false;keep(list);db=adapter;drawLocs();renderDone();refresh();if(!fresh)pull()}
 async function login(v){
-  $('pinErr').textContent='Checking…';
+  $('pinErr').innerHTML='<span class="ldi"><span class="tyre"></span>Checking your PIN…</span>';
   try{const j=await call('login',{pin:v});tok=j.token;exp=j.exp;ls.set('mt_tok',tok);ls.set('mt_exp',String(exp));ls.set('mt_user',JSON.stringify(j.user));ls.set('mt_waves',JSON.stringify(j.waves||{}));setAdded(j.added);checks=j.checks||{};onLogin(j.user,j.rows,true,j.waves)}
   catch(err){askPin(err.message==='bad pin'?'Wrong PIN. Try again.':err.message==='locked'?'Too many wrong PINs. Wait 15 minutes.':err.message==='net'?'No internet connection. Try again.':'Problem: '+err.message)}
 }
