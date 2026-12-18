@@ -6,6 +6,8 @@
  * Users tab:  A Name | B PIN (4 digits) | C Locations (comma separated: Al Quoz, DIP) | D Active (Yes/No)
  * Every save and delete is written to the Activity Log tab under the user's name.
  *
+ * The team sees and can delete only the counts saved today (Dubai time). All days stay in the sheet.
+ *
  * Login: the PIN is sent once. The phone then gets a session pass that works until midnight (Dubai time),
  * so the PIN is never stored on the phone. Changing a PIN or setting Active to No blocks the person at once.
  *
@@ -90,6 +92,7 @@ function handle(e) {
     if (req.action === 'delete') {
       if (!row) return out({ ok: true });
       if (user.locations.indexOf(String(old[0])) < 0) return out({ ok: false, error: 'not allowed' });
+      if (dubaiDay(old[9]) !== dubaiDay(new Date())) return out({ ok: false, error: 'not allowed' }); // only today's counts can be deleted
       sh.deleteRow(row);
       log(ss, user.name, 'Deleted', old, old[7], '');
       return out({ ok: true });
@@ -134,6 +137,12 @@ function fromSession(ss, token) {
   return users(ss).find(u => u.name === s.name && u.pin === s.pin) || null;
 }
 
+function dubaiDay(d) {
+  if (!(d instanceof Date)) d = new Date(d);
+  if (isNaN(d)) return '';
+  return Utilities.formatDate(d, 'Asia/Dubai', 'yyyy-MM-dd');
+}
+
 function pub(u) { return { name: u.name, locations: u.locations }; }
 
 function nextMidnightDubai() {
@@ -159,8 +168,9 @@ function keepWarm() {
 function readAll(sh, user) {
   const last = sh.getLastRow();
   if (last < 2) return [];
+  const today = dubaiDay(new Date());
   return sh.getRange(2, 1, last - 1, COLS).getValues()
-    .filter(v => v[10] && user.locations.indexOf(String(v[0])) >= 0)
+    .filter(v => v[10] && user.locations.indexOf(String(v[0])) >= 0 && dubaiDay(v[9]) === today) // team sees only today's counts
     .map(v => ({
       loc: String(v[0]), zone: String(v[1]), cat: String(v[2]), product: String(v[3]), ref: String(v[4]),
       variant: String(v[5]), vref: String(v[6]), qty: Number(v[7]) || 0, by: String(v[8]),

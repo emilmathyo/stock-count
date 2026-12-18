@@ -155,7 +155,7 @@ header :focus-visible{outline-color:#fff}
   <div class="listhead"><h2 id="listTitle">Counted here</h2><span id="sum"></span></div>
   <div id="offline" hidden></div>
   <ul id="done"></ul>
-  <div class="tools"><button id="copy">Copy all counts (CSV)</button><button id="more" hidden>Show all</button></div>
+  <div class="tools"><button id="more" hidden>Show all</button></div>
 </section>
 </main>
 <style>
@@ -205,7 +205,9 @@ let items=[],sel=null,year=null,loc='',user=null,db=null,rows=new Map(),showAll=
 /* location + name */
 let kind=ls.get('mt_kind')==='B'?'B':'T';
 const kindName=()=>kind==='T'?'Tyres':'Batteries';
-function title(){$('listTitle').textContent=kindName()+(loc?' counted at '+loc:' counted')}
+const dubaiDay=d=>{try{return new Date(d).toLocaleDateString('en-CA',{timeZone:'Asia/Dubai'})}catch(e){return ''}};
+const isToday=r=>dubaiDay(r.at)===dubaiDay(Date.now());
+function title(){$('listTitle').textContent=kindName()+' counted today'+(loc?' at '+loc:'')}
 function setLoc(l){loc=l;drawZ();$('shopName').textContent=l||'–';title();renderDone();refresh()}
 function setKind(k){
   kind=k;ls.set('mt_kind',k);for(const b of $('kind').children)b.setAttribute('aria-pressed',b.dataset.k===k);
@@ -260,7 +262,7 @@ function refresh(){
   if(!sel){return}
   const need=!user?'Log in first':!loc?'Choose the shop at the top':!year?'Choose the year':!zone?'Choose the zone':'';
   b.disabled=!!need||!db||saving;b.textContent=need||(!db?'Saving not available':'Save as '+user.name);
-  const w=$('warn');const old=year&&loc&&zone&&rows.get(idOf(year[1],loc,zone));
+  const w=$('warn');const old0=year&&loc&&zone&&rows.get(idOf(year[1],loc,zone)),old=old0&&isToday(old0)?old0:null;
   if(old){w.hidden=false;w.textContent=`Already counted in ${zone}: ${old.qty} pcs by ${old.by||'someone'}. Saving will replace it.`}else w.hidden=true;
 }
 $('save').addEventListener('click',async()=>{
@@ -446,11 +448,11 @@ $('wBack').addEventListener('click',()=>{if(!wStep){closeAdd();return}if(/check/
 
 /* saved list */
 function renderDone(){
-  const all=[...rows.entries()].filter(([,r])=>(!loc||r.loc===loc)&&String(r.cat||'').startsWith(kind==='T'?'Tyre':'Battery')).sort((a,b)=>String(b[1].at).localeCompare(String(a[1].at)));
+  const all=[...rows.entries()].filter(([,r])=>isToday(r)&&(!loc||r.loc===loc)&&String(r.cat||'').startsWith(kind==='T'?'Tyre':'Battery')).sort((a,b)=>String(b[1].at).localeCompare(String(a[1].at)));
   const pcs=all.reduce((s,[,r])=>s+(+r.qty||0),0);
   $('sum').textContent=all.length?`${all.length} items · ${pcs} pcs`:'';
   const list=showAll?all:all.slice(0,30);$('more').hidden=all.length<=30||showAll;
-  $('done').innerHTML=list.length?list.map(([id,r])=>`<li><span class="n">${esc(r.qty)}</span><span class="t">${esc(r.product)} · ${esc(r.variant)}${r.isNew?'<span class="newtag">'+esc(r.isNew)+'</span>':''}<small>${r.zone?esc(r.zone)+' · ':''}${esc(r.by)} · ${esc(new Date(r.at).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</small></span><button class="del" data-id="${esc(id)}">Delete</button></li>`).join(''):`<li style="display:block;color:var(--mute)">${db?'Nothing counted here yet.':'Connecting…'}</li>`;
+  $('done').innerHTML=list.length?list.map(([id,r])=>`<li><span class="n">${esc(r.qty)}</span><span class="t">${esc(r.product)} · ${esc(r.variant)}${r.isNew?'<span class="newtag">'+esc(r.isNew)+'</span>':''}<small>${r.zone?esc(r.zone)+' · ':''}${esc(r.by)} · ${esc(new Date(r.at).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</small></span><button class="del" data-id="${esc(id)}">Delete</button></li>`).join(''):`<li style="display:block;color:var(--mute)">${db?'Nothing counted here today.':'Connecting…'}</li>`;
 }
 $('more').addEventListener('click',()=>{showAll=true;renderDone()});
 $('done').addEventListener('click',async e=>{
@@ -458,12 +460,7 @@ $('done').addEventListener('click',async e=>{
   if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again';setTimeout(()=>{if(b.isConnected){b.dataset.sure='';b.textContent='Delete'}},3000);return}
   try{await db.doc('stock/'+b.dataset.id).delete();toast('Deleted')}catch(err){toast('Could not delete.',1)}
 });
-$('copy').addEventListener('click',async()=>{
-  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const h=['Location','Category','Product','Internal Reference','Year','Variant Reference','Quantity','Zone','Counted by','Counted at'];
-  const lines=[h.map(q).join(',')].concat([...rows.values()].sort((a,b)=>(a.loc+(a.zone||'')+a.product).localeCompare(b.loc+(b.zone||'')+b.product)).map(r=>[r.loc,r.cat,r.product,r.ref,r.variant,r.vref,r.qty,r.zone,r.by,r.at].map(q).join(',')));
-  try{await navigator.clipboard.writeText(lines.join('\n'));toast(`Copied ${rows.size} rows. Paste into Google Sheets.`)}catch(e){toast('Copy was blocked by the browser.',1)}
-});
+
 renderDone();
 
 /* google sheet backend */
