@@ -222,7 +222,7 @@ header :focus-visible{outline-color:#fff}
 <div id="ask" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT"></h3><p id="askP"></p><button id="askOk"></button><button id="askNo">Cancel</button></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=10"></script>
+<script src="config.js?v=12"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -262,16 +262,42 @@ fetch('products.json').then(async r=>{
   for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('status').textContent='Loading product list… '+Math.round(got/1024)+' KB'}
   const txt=new TextDecoder().decode(await new Blob(parts).arrayBuffer());
   items=JSON.parse(txt).map(([c,name,ref,brand,size,vars,pattern])=>({c,name,ref,brand,vars:vars.map(v=>typeof v==='string'?[v,ref+'-'+v.slice(-2)]:v),pattern:pattern||'',sz:name.split(' ')[0],ls:name.split(' ')[1]||'',key:norm(name)+' '+norm(size)+' '+norm(ref)+' '+name.toLowerCase()}));
-  search();
+  buildVocab();search();
 }).catch(()=>{$('status').textContent='Could not load the product list. Pull down to reload the page.'});
+
+/* typo-tolerant search: words that match nothing are swapped for the closest brand or model words */
+let vocab=[];
+function buildVocab(){
+  const m=new Map();
+  for(const it of items){for(const w of (it.brand+' '+it.pattern).split(/[\s\/-]+/)){const n=norm(w);if(n.length>=3&&/[a-z]/.test(n)){const k=it.c+':'+n;const e=m.get(k);if(e)e.n++;else m.set(k,{c:it.c,w:n,show:w,n:1})}}}
+  vocab=[...m.values()];
+}
+function dist(a,b){ // edit distance with swapped letters counted as one
+  const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++){const c=a[i-1]===b[j-1]?0:1;d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1)}
+  return d[a.length][b.length];
+}
+function nearWords(t){ // closest words for a typed word; also matches the start of longer words (brodge -> bridgestone)
+  const max=t.length<=4?1:2,out=[];
+  for(const v of vocab){if(v.c!==kind)continue;let best=dist(t,v.w);
+    for(const L of [t.length-1,t.length,t.length+1])if(L>=3&&L<v.w.length)best=Math.min(best,dist(t,v.w.slice(0,L)));
+    if(best<=max)out.push([best,-v.n,v])}
+  out.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const top=out.length?out[0][0]:0;return out.filter(o=>o[0]===top).slice(0,4).map(o=>o[2]);
+}
 
 function search(){
   const toks=$('q').value.toLowerCase().split(/\s+/).map(norm).filter(Boolean);
   const ul=$('results');
   if(!toks.length){ul.innerHTML='';if(items.length)$('status').textContent=items.filter(i=>i.c===kind).length.toLocaleString()+' '+kindName().toLowerCase()+' in the list. Type a size or brand.';return}
+  const fixed=[];
+  const alts=toks.map(t=>{
+    if(!/[a-z]/.test(t)||t.length<3||items.some(it=>it.c===kind&&it.key.includes(t)))return [t];
+    const c=nearWords(t);if(!c.length)return [t];fixed.push(c.map(v=>v.show).join(' / '));return c.map(v=>v.w)});
   const hit=[];let n=0;
-  for(const it of items){if(it.c===kind&&toks.every(t=>it.key.includes(t))){n++;if(hit.length<40)hit.push(it)}}
-  $('status').textContent=n?(n>40?n+' found. Showing 40 – type more to narrow down.':n+' found. Tap one.'):(kind==='T'?'Nothing found. Check the size, or tap “Tyre not in the list? Add it” below.':'Nothing found. Check the size code, or tap “Battery not in the list? Add it” below.');
+  for(const it of items){if(it.c===kind&&alts.every(a=>a.some(t=>it.key.includes(t)))){n++;if(hit.length<40)hit.push(it)}}
+  const note=n&&fixed.length?'Showing results for “'+fixed.join(', ')+'”. ':'';
+  $('status').textContent=n?note+(n>40?n+' found. Showing 40 – type more to narrow down.':n+' found. Tap one.'):(kind==='T'?'Nothing found. Check the size, or tap “Tyre not in the list? Add it” below.':'Nothing found. Check the size code, or tap “Battery not in the list? Add it” below.');
   ul.innerHTML=hit.map(it=>`<li><button data-r="${esc(it.ref)}"><b>${esc(it.name)}</b><small>${esc(it.ref)} · ${it.vars.map(v=>esc(v[0])).join(', ')}</small></button></li>`).join('');
 }
 $('q').addEventListener('input',search);
@@ -327,6 +353,13 @@ const tyres=()=>items.filter(i=>i.c==='T');
 const uniq=a=>[...new Set(a.filter(Boolean))];
 const LISR=/^(\d{2,3}(\/\d{2,3})?(ZR|[JKLMNPQRSTUHVWYZ])|\d{1,2}PR)$/;
 const TRUCK=/^(\d{1,4}(\.\d{1,2})?(\/\d{2})?|\d{2}X\d{1,2}(\.\d{1,2})?)[R-]\d{2}(\.5)?C?$/;
+// A typed brand close to a known one ("Brodgestone") is checked before it becomes a new brand.
+async function brandCheck(v,all){
+  const same=all.find(x=>norm(x)===norm(v));if(same)return same;
+  const n=norm(v),near=all.map(x=>[dist(n,norm(x)),x]).filter(([d,x])=>d<=Math.max(1,Math.floor(norm(x).length/4))).sort((a,b)=>a[0]-b[0])[0];
+  if(near&&await ask('Did you mean '+near[1]+'?','You typed “'+v+'”. '+near[1]+' is already in the list.','Yes, '+near[1]))return near[1];
+  return v;
+}
 function openAdd(){for(const k in W)delete W[k];wStep=0;STEPS=kind==='B'?BSTEPS:TSTEPS;W.size=$('q').value.trim().toUpperCase();W.size=(kind==='B'?bats():tyres()).some(i=>i.sz===W.size)?W.size:'';$('find').hidden=true;$('add').hidden=false;drawW();window.scrollTo(0,0)}
 function closeAdd(){$('add').hidden=true;$('find').hidden=false}
 function go(n){wStep=Math.max(0,Math.min(STEPS.length-1,n));drawW();window.scrollTo(0,0)}
@@ -356,7 +389,7 @@ function drawW(){
     if(W.otherBrand){
       b.innerHTML=`<h3>Type the brand name</h3><p class="hint">Write it exactly as on the battery. Example: Varta</p><input id="ob" autocomplete="off" value="${esc(W.brand||'')}"><p class="err" id="obErr"></p><button class="next" id="obNext">Next</button><button class="link" id="obList">Back to the brand list</button>`;
       $('obList').onclick=()=>{W.otherBrand=false;drawW()};
-      $('obNext').onclick=()=>{const v=$('ob').value.trim().replace(/\s+/g,' ');if(v.length<2||!/[a-z]/i.test(v)){$('obErr').textContent='Type the brand name (at least 2 letters).';return}const same=all.find(x=>norm(x)===norm(v));W.brand=same||v;go(2)};
+      $('obNext').onclick=async()=>{const v=$('ob').value.trim().replace(/\s+/g,' ');if(v.length<2||!/[a-z]/i.test(v)){$('obErr').textContent='Type the brand name (at least 2 letters).';return}W.brand=await brandCheck(v,all);go(3-1)};
       return;
     }
     b.innerHTML=`<h3>Which brand?</h3><div class="grid" id="bl">${all.map(x=>`<button class="chip" data-b="${esc(x)}" aria-pressed="${W.brand===x}">${esc(x)}</button>`).join('')}</div><button class="link" id="obOpen">Brand is not in this list</button>`;
@@ -430,8 +463,8 @@ function drawW(){
     if(W.otherBrand){
       b.innerHTML=`<h3>Type the brand name</h3><p class="hint">Write it exactly as on the tyre. Example: Michelin</p><input id="ob" autocomplete="off" value="${esc(W.brand||'')}"><p class="err" id="obErr"></p><button class="next" id="obNext">Next</button><button class="link" id="obList">Back to the brand list</button>`;
       $('obList').onclick=()=>{W.otherBrand=false;drawW()};
-      $('obNext').onclick=()=>{const v=$('ob').value.trim().replace(/\s+/g,' ');if(v.length<2||!/[a-z]/i.test(v)){$('obErr').textContent='Type the brand name (at least 2 letters).';return}
-        const same=all.find(x=>norm(x)===norm(v));W.brand=same||v;go(2)};
+      $('obNext').onclick=async()=>{const v=$('ob').value.trim().replace(/\s+/g,' ');if(v.length<2||!/[a-z]/i.test(v)){$('obErr').textContent='Type the brand name (at least 2 letters).';return}
+        W.brand=await brandCheck(v,all);go(2)};
       return;
     }
     b.innerHTML=`<h3>Which brand?</h3><input id="bq" autocomplete="off" placeholder="Type to filter, e.g. mich"><div class="grid" id="bl"></div><button class="link" id="obOpen">Brand is not in this list</button>`;
