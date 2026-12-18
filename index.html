@@ -166,7 +166,7 @@ header :focus-visible{outline-color:#fff}
 <div class="keys" id="keys"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button class="sm" data-k="c">Clear</button><button data-k="0">0</button><button class="sm" data-k="b" aria-label="Delete">&larr;</button></div></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js"></script>
+<script src="config.js?v=4"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -368,8 +368,10 @@ renderDone();
 /* google sheet backend */
 const API=(window.MT_API||'').trim();let pin=ls.get('mt_pin')||'',pollT=null,pulling=false;
 async function call(action,data){
-  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action,pin},data||{}))});
-  const j=await r.json();if(!j.ok)throw new Error(j.error||'failed');return j;
+  let r;try{r=await fetch(API,{method:'POST',cache:'no-store',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action,pin},data||{}))})}catch(e){throw new Error('net')}
+  const t=await r.text();let j;
+  try{j=JSON.parse(t)}catch(e){const m=t.match(/<title>([^<]*)<\/title>/i);throw new Error('server: '+((m&&m[1])||t.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim()).slice(0,140))}
+  if(!j.ok)throw new Error(j.error||'failed');return j;
 }
 const adapter={doc:p=>{const key=p.split('/')[1];return{
   set:async d=>{await call('save',{key,row:d});d.key=key;d.isNew=d.isNew||'';rows.set(key,d);renderDone();refresh();setTimeout(pull,800)},
@@ -394,7 +396,7 @@ function onLogin(u){user=u;$('pinBox').hidden=true;$('hello').textContent='Hi '+
 async function login(v,silent){
   pin=v;$('pinErr').textContent=silent?'':'Checking…';
   try{const j=await call('login');ls.set('mt_pin',v);onLogin(j.user)}
-  catch(err){pin='';if(silent)ls.set('mt_pin','');askPin(err.message==='bad pin'?'Wrong PIN. Try again.':err.message==='locked'?'Too many wrong PINs. Wait 15 minutes.':'No connection. Check internet and try again.')}
+  catch(err){pin='';if(silent)ls.set('mt_pin','');askPin(err.message==='bad pin'?'Wrong PIN. Try again.':err.message==='locked'?'Too many wrong PINs. Wait 15 minutes.':err.message==='net'?'No internet connection. Try again.':'Problem: '+err.message)}
 }
 $('keys').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;

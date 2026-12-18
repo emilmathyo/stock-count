@@ -18,6 +18,14 @@ function doGet() {
 }
 
 function doPost(e) {
+  try {
+    return handle(e);
+  } catch (err) {
+    return out({ ok: false, error: 'server: ' + (err && err.message ? err.message : err) });
+  }
+}
+
+function handle(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return out({ ok: false, error: 'bad request' }); }
 
