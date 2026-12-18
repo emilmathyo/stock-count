@@ -322,7 +322,7 @@ details>summary.zlink::after{content:"▾"}details[open]>summary.zlink::after{co
 <div id="ask" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT"></h3><p id="askP"></p><button id="askOk"></button><button id="askNo">Cancel</button></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=27"></script>
+<script src="config.js?v=28"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -756,6 +756,27 @@ function rowMeta(r){
   if(!brand){brand=t[2]||'';pattern=t.slice(3).join(' ')}
   return{sz:t[0]||'',ls:t[1]||'',brand,pattern};
 }
+// Real tyre brands (worldwide and common in the UAE) – a brand on this list is never flagged
+const KNOWN_BRANDS=('Michelin,BFGoodrich,Kleber,Uniroyal,Bridgestone,Firestone,Dayton,Goodyear,Dunlop,Kelly,Debica,Sava,Fulda,Continental,General,Barum,Semperit,Gislaved,Mabor,Viking,Matador,'
+ +'Pirelli,Metzeler,Yokohama,Alliance,Hankook,Laufenn,Kingstar,Kumho,Marshal,Nexen,Roadstone,Toyo,Nitto,Falken,Sumitomo,Ohtsu,Cooper,Mastercraft,Starfire,Mickey Thompson,Vredestein,Nokian,'
+ +'Maxxis,CST,Kenda,Nankang,Federal,Achilles,Corsa,Accelera,Zeta,Davanti,Deestone,Otani,Lassa,Petlas,Starmaxx,Milestone,BKT,Birla,CEAT,Apollo,MRF,JK Tyre,TVS,Ralco,'
+ +'Giti,GT Radial,Primewell,Triangle,Diamondback,Linglong,Atlas,Sailun,RoadX,Westlake,Goodride,Chaoyang,Trazano,Double Coin,DoubleCoin,Doublestar,Aeolus,Hifly,Ovation,Austone,Comforser,'
+ +'Landsail,Landspider,Three-A,Aptany,Rapid,Haida,Habilead,Kapsen,Joyroad,Annaite,Boto,Copartner,Golden Crown,Torque,Royal Black,Compasal,Sunfull,Arivo,Gripmax,Delinte,Wanli,Windforce,Firemax,'
+ +'Dynamo,Hilo,Jinyu,Aoteli,Prinx,Zmax,Itaro,Saferich,Ilink,Grenlander,Mazzini,Tracmax,Fortune,Duraturn,Antares,Evergreen,Advance,Samson,Taitong,Long March,Sportrak,Amberstone,Constancy,'
+ +'Doupro,Goldpartner,Fronway,Rotalla,Zextour,Bearway,Leao,Kinforest,Zeetex,Zelda,Vitour,Tomket,Neolin,Maxen,Matrax,Kustone,Galaxia,Forceland,Fullrun,Frztrac,Venompower,Winrun,Arroyo,'
+ +'Armstrong,Atturo,Seam Tyre,Toyo,Riken,Tigar,Kormoran,Kenda,Lionhart,Ironman,Hercules,Infinity,Roadking,Superia,Sonar,Dextero,Rovelo,Wideway,Bridgeway,Michelin X,Titan,Galaxy,Mitas,Trelleborg'
+).split(',');
+// does a size look like a real tyre size?
+function sizeOk(sz){
+  const v=String(sz).toUpperCase().replace(/\s+/g,'');
+  let m=v.match(/^(\d{3})\/(\d{2})Z?R(\d{2}(?:\.5)?)C?$/);
+  if(m){const w=+m[1],a=+m[2],r=+m[3];return w>=125&&w<=455&&w%10===5&&a>=25&&a<=95&&a%5===0&&((r>=10&&r<=26&&r%1===0)||[17.5,19.5,22.5,24.5].includes(r))}
+  m=v.match(/^(\d{3})R(\d{2})C?$/);if(m){const w=+m[1];return w%10===5&&w>=125&&w<=235&&+m[2]>=12&&+m[2]<=17}
+  if(/^\d{2}X\d{1,2}(\.\d{1,2})?R\d{2}(LT)?$/.test(v))return true;
+  m=v.match(/^(\d{1,4}(?:\.\d{2})?)R(\d{2}(?:\.5)?)$/);
+  if(m){const w=parseFloat(m[1]);return ['6.00','6.50','7.00','7.50','8.25','9.00','10.00','11.00','12.00','14.00','1000','1100','1200','11','12','13','14'].includes(m[1])||[6,6.5,7,7.5,8.25,9,10,11,12,13,14].includes(w)}
+  return false;
+}
 function rowIssues(r){
   const out=[],sugg=[],I=idx(),T=!String(r.cat).startsWith('Battery'),yr=+String(r.variant).replace(/\D/g,'');
   const addS=list=>{for(const i of list)if(sugg.length<3&&!sugg.includes(i)&&i.ref!==r.ref)sugg.push(i)};
@@ -765,19 +786,27 @@ function rowIssues(r){
     const same=I.byName.get(norm(r.product));
     if(same){out.push('This tyre is already in the list. Use the one from the list.');addS([same])}
     else{
+      // 1) size that cannot exist (196/65R15, 205/56R16 …)
+      if(m.sz&&!sizeOk(m.sz)){out.push(`Size ${m.sz} does not look like a real tyre size. Check the size on the tyre.`);
+        addS(I.m.filter(i=>i.c==='T'&&norm(i.brand)===b&&norm(i.pattern)===p&&dist(norm(i.sz),sz)<=1))}
+      // 2) brand spelled a little wrong (Bridgstone, Michlin …) – real brands are never flagged
+      const allB=new Map([...KNOWN_BRANDS.map(x=>[norm(x),x]),...I.brands]),knownB=allB.has(b)||added.some(a=>norm(a.brand)===b&&a.ref!==r.ref);
+      if(!knownB&&b.length>=4){const nb=[...allB.keys()].filter(x=>x[0]===b[0]&&dist(x,b)<=(b.length<=6?1:2)).sort((x,y)=>dist(x,b)-dist(y,b));
+        if(nb.length)out.push(`Brand "${m.brand}" – did you mean ${nb.slice(0,2).map(x=>allB.get(x)).join(' or ')}? Check the spelling.`)}
+      // 3) model spelled a little wrong for a brand we have (Primcy 4 → Primacy 4)
       const fam=I.bp.get(b+'|'+p)||[];
-      if(!I.sizes.has(sz)){out.push(`Size ${m.sz} is not in our list. Check the size on the tyre.`);addS(fam.filter(i=>dist(norm(i.sz),sz)<=2))}
-      if(!I.brands.has(b)){const nb=[...I.brands.keys()].filter(x=>x[0]===b[0]&&dist(x,b)<=(b.length<=5?1:2)).map(x=>I.brands.get(x));out.push(`Brand "${m.brand}" is not in our list.`+(nb.length?` Did you mean ${nb.slice(0,2).join(' or ')}?`:' Check the spelling.'))}
-      else if(!fam.length){const close=[...I.bp.keys()].filter(k=>k.startsWith(b+'|')&&dist(k.split('|')[1],p)<=2);
-        out.push(`Model "${m.pattern}" is not known for ${I.brands.get(b)}. Check the spelling.`);addS(close.flatMap(k=>I.bp.get(k)).filter(i=>norm(i.sz)===sz));addS(I.m.filter(i=>i.c==='T'&&norm(i.brand)===b&&norm(i.sz)===sz))}
-      else if(I.sizes.has(sz)){out.push(`${I.brands.get(b)} ${fam[0].pattern} is in the list, but not as ${m.sz} ${m.ls}. Check size and load/speed.`);addS(fam.filter(i=>norm(i.sz)===sz));addS(fam.filter(i=>dist(norm(i.sz),sz)<=1))}
-      if(!out.length)out.push('New tyre, not in the product list. Check size, brand and model with the tyre.');
+      if(knownB&&!fam.length&&p.length>=3){
+        const pats=new Map();for(const i of I.m)if(i.c==='T'&&norm(i.brand)===b)pats.set(norm(i.pattern),i.pattern);
+        const near=[...pats.keys()].filter(x=>x!==p&&dist(x,p)<=(p.length<=5?1:2)).sort((x,y)=>dist(x,p)-dist(y,p));
+        if(near.length){out.push(`Model "${m.pattern}" – did you mean ${near.slice(0,2).map(x=>pats.get(x)).join(' or ')}? Check the spelling.`);
+          addS(near.flatMap(x=>I.bp.get(b+'|'+x)||[]).filter(i=>norm(i.sz)===sz))}
+      }
     }
-  }else if(isNewP)out.push('New battery, not in the product list. Check it with the battery.');
+  }
   if(T&&hasYear(String(r.product).split(' ').slice(2).join(' ')))out.push('The year is written in the tyre name. Remove it from the name.');
-  if(T&&yr&&(yr<2024||yr>2026))out.push(`Year ${yr}. Check the DOT number on the tyre (last 2 digits are the year).`);
-  else if(r.isNew==='NEW year')out.push(`Year ${r.variant} is new for this tyre. Check the DOT number.`);
-  const q=+r.qty;if(q===0)out.push('Quantity is 0. Delete it if there is none.');else if(q>=30)out.push(`${q} pcs is a lot. Count again to be sure.`);
+  const thisYear=new Date().getFullYear();
+  if(T&&yr&&(yr>thisYear+1||yr<thisYear-6))out.push(`Year ${yr} is unusual. Check the DOT number on the tyre (last 2 digits are the year).`);
+  const q=+r.qty;if(q===0)out.push('Quantity is 0. Delete it if there is none.');else if(q>=100)out.push(`${q} pcs is a lot. Count again to be sure.`);
   return{out,sugg};
 }
 const sigOf=r=>[r.key,r.qty,r.vref].join('|');

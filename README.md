@@ -101,5 +101,5 @@ Every push that changes `apps-script/` deploys it to the live web app (same URL)
 Until the secrets exist, the workflow skips itself.
 
 ## Zone checks (Sachin + Geema)
-When a zone is finished, the app checks every count and lists likely mistakes: size not in the product list, brand or model not in the list (with "Use this one instead" suggestions), a year written in the name, old or new years, 0 or very big quantities. New tyres are always listed.
+The app flags only likely mistakes (yellow "!" in the list, as soon as a count is saved): a size that cannot exist (e.g. 196/65R15), a brand or model one or two letters away from a known one (Bridgstone, Primcy 4), a tyre already in the list under the same name, a year in the name, an unusual year, 0 or 100+ pcs. Real brands (built-in list of tyre brands sold worldwide and in the UAE, plus the Product Master) and new sizes or models are not flagged.
 Sachin taps **Fix it** (the zone reopens and the count opens for editing), picks a suggestion, or taps **It is correct**. Geema sees the same list from the zone's "⚠ to check" button and can also tap It is correct. Confirmations are stored in the **Checks** tab. Closing a wave with unchecked items asks Geema first.
