@@ -298,13 +298,27 @@ header :focus-visible{outline-color:#fff}
 .ri .q{font:700 22px "Space Grotesk",sans-serif;min-width:44px;text-align:end}
 .rsum{font-size:13px;color:var(--mute);margin:10px 0 0}
 .rbtn{width:100%;margin-top:14px;background:var(--ink);color:var(--bg);font-weight:700;font-size:16px;min-height:50px}
+
+/* every secondary action is a real button (no underlined text) */
+.zlink,.link,#editNote button,#shopCancel,.ck .done button,a.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none!important;background:var(--card)!important;color:var(--ink)!important;border:2px solid var(--ink)!important;border-radius:12px;font-weight:700;font-size:15px;min-height:46px;padding:0 16px!important;margin:0;cursor:pointer}
+.zlink:active,.link:active,#editNote button:active,.ck .done button:active,a.btn:active{transform:scale(.97)}
+.zlink.wide,#wBody .link{display:flex;width:100%;margin:10px 0 0!important}
+details>summary.zlink{display:flex!important;list-style:none;margin:10px 0 4px;min-height:46px!important;font-size:15px!important;box-sizing:border-box}
+details>summary.zlink::-webkit-details-marker{display:none}
+details>summary.zlink::after{content:"▾"}details[open]>summary.zlink::after{content:"▴"}
+.zrow .zlink{min-width:96px}
+#editNote button{margin-top:10px;width:100%}
+#shopCancel{background:transparent!important;color:#fff!important;border-color:#fff!important;width:100%}
+.ck .done button{min-height:40px;padding:0 14px!important}
+#rep .rh button,#chk .rh button{border:2px solid #fff;border-radius:12px;padding:0 12px;min-height:40px}
+.top .link{flex:none}
 </style>
 <div id="rep" hidden><div class="rh"><button id="repX">‹ Back</button><b id="repTitle">Report</b><select id="repWave" aria-label="Choose a count wave"></select></div><div id="repBody"></div></div>
 <div id="chk" hidden><div class="rh"><button id="chkX">‹ Back</button><b id="chkTitle">Check</b></div><div id="chkBody"></div></div>
 <div id="ask" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT"></h3><p id="askP"></p><button id="askOk"></button><button id="askNo">Cancel</button></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=25"></script>
+<script src="config.js?v=26"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -662,7 +676,7 @@ function editRow(id){
 }
 function drawEditNote(){
   const n=$('editNote');if(!editing){n.hidden=true;return}
-  n.hidden=false;n.innerHTML=`<b>Fixing: ${esc(editing.r.qty)} × ${esc(editing.r.product)} (${esc(editing.r.variant)})</b>Change the number or year, or tap <u>Change</u> to pick the right tyre. When you save, the old count is replaced.<br><button id="editCancel">Cancel – keep it as it was</button>`;
+  n.hidden=false;n.innerHTML=`<b>Fixing: ${esc(editing.r.qty)} × ${esc(editing.r.product)} (${esc(editing.r.variant)})</b>Change the number or year, or tap the Change button to pick the right tyre. When you save, the old count is replaced.<br><button id="editCancel">Cancel – keep it as it was</button>`;
   $('editCancel').onclick=()=>{editing=null;drawEditNote();$('q').value='';search();back()};
 }
 
@@ -910,7 +924,7 @@ function drawWave(){
   if(!w){
     area.hidden=true;if(sel)back();
     const rp=mgr&&reports[loc];
-    box.innerHTML=`<div class="wcard"><h2>No count is open at ${esc(loc)}</h2><p class="sub">${mgr?'Start a count wave when the team is ready. Each wave starts from zero.':'Ask Geema to start the count.'}</p>${mgr?'<button class="zbtn wide" data-a="startWave">Start count wave</button><button class="zbtn wide" style="background:var(--card);color:var(--ink)" data-a="dash">Dashboard · all waves</button>':''}${rp?`<button class="zbtn wide" style="background:var(--card);color:var(--ink)" data-a="report" data-w="${esc(rp.wave)}">View last report · ${esc(rp.wave)}</button>`:''}${rp&&/^https:\/\/docs\.google\.com\//.test(rp.url)?`<p class="sub" style="margin:10px 0 0">Closed ${esc(tm(rp.closedAt))}. <a href="${esc(rp.url)}" target="_blank" rel="noopener" style="color:var(--ink);font-weight:700">Open in Google Sheet</a></p>`:''}</div>`;
+    box.innerHTML=`<div class="wcard"><h2>No count is open at ${esc(loc)}</h2><p class="sub">${mgr?'Start a count wave when the team is ready. Each wave starts from zero.':'Ask Geema to start the count.'}</p>${mgr?'<button class="zbtn wide" data-a="startWave">Start count wave</button><button class="zbtn wide" style="background:var(--card);color:var(--ink)" data-a="dash">Dashboard · all waves</button>':''}${rp?`<button class="zbtn wide" style="background:var(--card);color:var(--ink)" data-a="report" data-w="${esc(rp.wave)}">View last report · ${esc(rp.wave)}</button>`:''}${rp&&/^https:\/\/docs\.google\.com\//.test(rp.url)?`<p class="sub" style="margin:10px 0 0">Closed ${esc(tm(rp.closedAt))}. <a class="btn" href="${esc(rp.url)}" target="_blank" rel="noopener" style="margin-top:8px">Open in Google Sheet</a></p>`:''}</div>`;
     return;
   }
   const z0=curZone(),done=w.zones.filter(z=>z.status==='Finished').length;
