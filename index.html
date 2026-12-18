@@ -186,7 +186,7 @@ header :focus-visible{outline-color:#fff}
 <div id="shopBox" hidden><div class="in"><img class="logo" src="logo.png" alt="mathyo tyres"><h2 id="shopQ">Where are you counting now?</h2><p id="shopNote"></p><div id="shopList"></div><button id="shopCancel" hidden>Cancel – stay here</button></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=4"></script>
+<script src="config.js?v=5"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -270,7 +270,7 @@ $('save').addEventListener('click',async()=>{
   const d={cat:(sel.c==='B'?'Battery':'Tyre')+(nw?' ('+nw+')':''),isNew:nw,product:sel.name,ref:sel.ref,variant:year[0],vref:year[1],qty:qv(),loc,zone,by,at:new Date().toISOString()};
   saving=true;refresh();
   try{await db.doc('stock/'+idOf(d.vref,loc,zone)).set(d);toast(`Saved: ${d.qty} × ${d.product} (${d.variant}) in ${zone}`);$('q').value='';search();back()}
-  catch(e){if(e.message==='bad pin'){logout('Your PIN has changed. Ask the office.')}else if(e.message==='not allowed')toast('You cannot save for this location.',1);else toast('Not saved. Check internet and try again.',1)}
+  catch(e){if(e.message==='bad session'){logout('Please enter your PIN again.')}else if(e.message==='not allowed')toast('You cannot save for this location.',1);else toast('Not saved. Check internet and try again.',1)}
   saving=false;refresh();
 });
 
@@ -467,21 +467,22 @@ $('copy').addEventListener('click',async()=>{
 renderDone();
 
 /* google sheet backend */
-const API=(window.MT_API||'').trim();let pin=ls.get('mt_pin')||'',pollT=null,pulling=false;
+const API=(window.MT_API||'').trim();let tok=ls.get('mt_tok')||'',exp=+(ls.get('mt_exp')||0),pulling=false;ls.set('mt_pin','');
+const jget=k=>{try{return JSON.parse(ls.get(k)||'null')}catch(e){return null}};
 async function call(action,data){
-  let r;try{r=await fetch(API,{method:'POST',cache:'no-store',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action,pin},data||{}))})}catch(e){throw new Error('net')}
+  let r;try{r=await fetch(API,{method:'POST',cache:'no-store',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action,token:tok},data||{}))})}catch(e){throw new Error('net')}
   const t=await r.text();let j;
   try{j=JSON.parse(t)}catch(e){const m=t.match(/<title>([^<]*)<\/title>/i);throw new Error('server: '+((m&&m[1])||t.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim()).slice(0,140))}
   if(!j.ok)throw new Error(j.error||'failed');return j;
 }
 const adapter={doc:p=>{const key=p.split('/')[1];return{
-  set:async d=>{await call('save',{key,row:d});d.key=key;d.isNew=d.isNew||'';rows.set(key,d);renderDone();refresh();setTimeout(pull,800)},
-  delete:async()=>{await call('delete',{key});rows.delete(key);renderDone();refresh()}}}};
+  set:async d=>{await call('save',{key,row:d});d.key=key;d.isNew=d.isNew||'';d.by=user?user.name:d.by;rows.set(key,d);ls.set('mt_rows',JSON.stringify([...rows.values()]));renderDone();refresh();setTimeout(pull,800)},
+  delete:async()=>{await call('delete',{key});rows.delete(key);ls.set('mt_rows',JSON.stringify([...rows.values()]));renderDone();refresh()}}}};
 function offline(m){const o=$('offline');o.hidden=!m;o.textContent=m||''}
 async function pull(){
-  if(pulling||!pin||!user)return;pulling=true;
-  try{const j=await call('list');if(j.user&&JSON.stringify(j.user)!==JSON.stringify(user)){user=j.user;drawLocs()}rows=new Map(j.rows.map(r=>[r.key,r]));if(!db)db=adapter;offline('');renderDone();refresh()}
-  catch(e){if(e.message==='bad pin')logout('Your PIN has changed. Ask the office.');else offline('No connection. Check internet – the list will load again by itself.')}
+  if(pulling||!tok||!user)return;pulling=true;
+  try{const j=await call('list');if(j.user&&JSON.stringify(j.user)!==JSON.stringify(user)){user=j.user;ls.set('mt_user',JSON.stringify(user));drawLocs()}keep(j.rows);if(!db)db=adapter;offline('');renderDone();refresh()}
+  catch(e){if(e.message==='bad session')logout('Please enter your PIN again.');else offline('No connection. Showing the last saved list – it updates by itself when internet is back.')}
   pulling=false;
 }
 function drawLocs(){
@@ -503,11 +504,12 @@ $('shopChange').addEventListener('click',()=>openShop(true));
 let buf='';
 function dots(){[...$('dots').children].forEach((d,i)=>d.classList.toggle('on',i<buf.length))}
 function askPin(msg){buf='';dots();$('pinErr').textContent=msg||'';$('pinBox').hidden=false}
-function onLogin(u){user=u;$('pinBox').hidden=true;$('hello').textContent=u.name;$('av').textContent=u.name.trim().charAt(0).toUpperCase();$('ubar').hidden=false;drawLocs();db=adapter;pull()}
-async function login(v,silent){
-  pin=v;$('pinErr').textContent=silent?'':'Checking…';
-  try{const j=await call('login');ls.set('mt_pin',v);onLogin(j.user)}
-  catch(err){pin='';if(silent)ls.set('mt_pin','');askPin(err.message==='bad pin'?'Wrong PIN. Try again.':err.message==='locked'?'Too many wrong PINs. Wait 15 minutes.':err.message==='net'?'No internet connection. Try again.':'Problem: '+err.message)}
+function keep(list){rows=new Map((list||[]).map(r=>[r.key,r]));ls.set('mt_rows',JSON.stringify(list||[]))}
+function onLogin(u,list,fresh){user=u;$('pinBox').hidden=true;$('hello').textContent=u.name;$('av').textContent=u.name.trim().charAt(0).toUpperCase();$('ubar').hidden=false;keep(list);db=adapter;drawLocs();renderDone();refresh();if(!fresh)pull()}
+async function login(v){
+  $('pinErr').textContent='Checking…';
+  try{const j=await call('login',{pin:v});tok=j.token;exp=j.exp;ls.set('mt_tok',tok);ls.set('mt_exp',String(exp));ls.set('mt_user',JSON.stringify(j.user));onLogin(j.user,j.rows,true)}
+  catch(err){askPin(err.message==='bad pin'?'Wrong PIN. Try again.':err.message==='locked'?'Too many wrong PINs. Wait 15 minutes.':err.message==='net'?'No internet connection. Try again.':'Problem: '+err.message)}
 }
 $('keys').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;
@@ -515,10 +517,12 @@ $('keys').addEventListener('click',e=>{
   dots();$('pinErr').textContent='';if(buf.length===4){const v=buf;buf='';setTimeout(()=>{dots();login(v)},150)}
 });
 addEventListener('keydown',e=>{if($('pinBox').hidden)return;const k=/^\d$/.test(e.key)?e.key:e.key==='Backspace'?'b':null;if(k)$('keys').querySelector(`[data-k="${k}"]`).click()});
-function logout(msg){pin='';user=null;db=null;ls.set('mt_pin','');rows=new Map();$('hello').textContent='';$('ubar').hidden=true;$('shopBox').hidden=true;$('shopChange').hidden=true;setLoc('');back();renderDone();askPin(msg)}
+function logout(msg){if(tok&&!msg)call('logout').catch(()=>{});tok='';exp=0;['mt_tok','mt_exp','mt_user','mt_rows'].forEach(k=>ls.set(k,''));user=null;db=null;rows=new Map();$('hello').textContent='';$('ubar').hidden=true;$('shopBox').hidden=true;$('shopChange').hidden=true;setLoc('');back();renderDone();askPin(msg)}
 $('logout').addEventListener('click',()=>logout());
 if(!API){offline('This app is not connected to the Google Sheet yet.');$('pinErr').textContent='App not connected yet.'}
-else if(pin){login(pin,true)}else askPin();
+else if(tok&&exp>Date.now()&&jget('mt_user')){onLogin(jget('mt_user'),jget('mt_rows')||[],false)}else{if(tok)logout('New day – enter your PIN.');else askPin()}
+setInterval(()=>{if(tok&&Date.now()>exp)logout('New day – enter your PIN.')},60000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 setInterval(()=>{if(document.visibilityState==='visible'&&db)pull()},15000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&db)pull()});
 }

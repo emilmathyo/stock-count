@@ -46,7 +46,13 @@ This leaves the main website alone. It can take up to an hour to start working.
 - **Locations** controls what they see and can save: `Al Quoz`, `DIP` or `Al Quoz, DIP`.
 - To add someone, add a row. To block someone, set **Active** to `No`. To change a PIN, edit it. The phone logs them out on its next sync.
 - Every add, update and delete is written to the **Activity Log** tab with the user's name, the old quantity and the new quantity.
-- After 30 wrong PINs within 15 minutes, all logins pause for 15 minutes.
+- The PIN is entered once a day. The phone then holds a session pass that ends at midnight (Dubai time); the PIN itself is never stored on the phone.
+- Changing someone's PIN or setting Active to `No` signs them out at once, on every phone.
+- After 50 wrong PINs within 15 minutes, all logins pause for 15 minutes.
+
+## Speed
+- After the first visit, the app and the product list are kept on the phone (`sw.js`), so the app opens straight away and the last list shows even on weak signal.
+- Optional: in Apps Script, open **Triggers** (clock icon) → **Add trigger** → function `keepWarm`, time-driven, every 10 minutes. This keeps the script awake so saves answer faster.
 
 ## For the team
 1. Open **stock.mathyotyres.com** on the phone.

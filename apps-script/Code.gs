@@ -5,6 +5,11 @@
  *
  * Users tab:  A Name | B PIN (4 digits) | C Locations (comma separated: Al Quoz, DIP) | D Active (Yes/No)
  * Every save and delete is written to the Activity Log tab under the user's name.
+ *
+ * Login: the PIN is sent once. The phone then gets a session pass that works until midnight (Dubai time),
+ * so the PIN is never stored on the phone. Changing a PIN or setting Active to No blocks the person at once.
+ *
+ * Optional, makes the app answer faster: Triggers (clock icon) > Add trigger > keepWarm > Time-driven > Every 10 minutes.
  */
 // The stock sheet, opened by ID so this script works wherever it lives (and after the sheet is moved).
 const SHEET_ID = '1wYw5ZGmlKcV8fbXvN0JA6eQzMk5pdNB659lEdXBHbJg';
@@ -30,19 +35,33 @@ function handle(e) {
   try { req = JSON.parse(e.postData.contents); } catch (err) { return out({ ok: false, error: 'bad request' }); }
 
   const cache = CacheService.getScriptCache();
-  const fails = Number(cache.get('fails') || 0);
-  if (fails >= 30) return out({ ok: false, error: 'locked' });
-
   const ss = SpreadsheetApp.openById(SHEET_ID);
-  const user = findUser(ss, req.pin);
-  if (!user) {
-    cache.put('fails', String(fails + 1), 900); // 30 wrong PINs in 15 min locks logins for 15 min
-    return out({ ok: false, error: 'bad pin' });
+  const sh = ss.getSheetByName(STOCK_TAB);
+  let user;
+
+  if (req.action === 'login') {
+    const fails = Number(cache.get('fails') || 0);
+    if (fails >= 50) return out({ ok: false, error: 'locked' });
+    user = findUser(ss, req.pin);
+    if (!user) {
+      cache.put('fails', String(fails + 1), 900); // 50 wrong PINs in 15 min pauses logins for 15 min
+      return out({ ok: false, error: 'bad pin' });
+    }
+    const token = Utilities.getUuid() + Utilities.getUuid();
+    const exp = nextMidnightDubai();
+    PropertiesService.getScriptProperties().setProperty('s_' + token, JSON.stringify({ name: user.name, pin: user.pin, exp: exp }));
+    cleanSessions();
+    return out({ ok: true, token: token, exp: exp, user: pub(user), rows: readAll(sh, user) });
   }
 
-  const sh = ss.getSheetByName(STOCK_TAB);
-  if (req.action === 'login') return out({ ok: true, user: user });
-  if (req.action === 'list') return out({ ok: true, user: user, rows: readAll(sh, user) });
+  user = fromSession(ss, req.token);
+  if (!user) return out({ ok: false, error: 'bad session' });
+
+  if (req.action === 'logout') {
+    PropertiesService.getScriptProperties().deleteProperty('s_' + String(req.token));
+    return out({ ok: true });
+  }
+  if (req.action === 'list') return out({ ok: true, user: pub(user), rows: readAll(sh, user) });
 
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -81,22 +100,60 @@ function handle(e) {
   }
 }
 
+function users(ss) {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('users');
+  if (hit) return JSON.parse(hit);
+  const sh = ss.getSheetByName(USERS_TAB);
+  const last = sh.getLastRow();
+  const list = last < 2 ? [] : sh.getRange(2, 1, last - 1, 4).getValues()
+    .filter(r => String(r[0]).trim() && String(r[3]).trim().toLowerCase() !== 'no')
+    .map(r => ({
+      name: String(r[0]).trim(),
+      pin: String(r[1]).trim().padStart(4, '0'),
+      locations: String(r[2]).split(',').map(x => x.trim()).filter(Boolean)
+    }));
+  cache.put('users', JSON.stringify(list), 60); // re-read the Users tab at most once a minute
+  return list;
+}
+
 function findUser(ss, pin) {
   const p = String(pin == null ? '' : pin).trim();
   if (!/^\d{4}$/.test(p)) return null;
-  const sh = ss.getSheetByName(USERS_TAB);
-  const last = sh.getLastRow();
-  if (last < 2) return null;
-  const rows = sh.getRange(2, 1, last - 1, 4).getValues();
-  for (const r of rows) {
-    const name = String(r[0]).trim();
-    if (!name) continue;
-    if (String(r[3]).trim().toLowerCase() === 'no') continue;
-    if (String(r[1]).trim().padStart(4, '0') !== p) continue;
-    const locations = String(r[2]).split(',').map(s => s.trim()).filter(Boolean);
-    return { name: name, locations: locations };
-  }
-  return null;
+  return users(ss).find(u => u.pin === p) || null;
+}
+
+// A session only works while the person is still Active and still has the same PIN.
+function fromSession(ss, token) {
+  const t = String(token || '');
+  if (!/^[0-9a-f-]{40,100}$/.test(t)) return null;
+  const raw = PropertiesService.getScriptProperties().getProperty('s_' + t);
+  if (!raw) return null;
+  const s = JSON.parse(raw);
+  if (Date.now() > s.exp) { PropertiesService.getScriptProperties().deleteProperty('s_' + t); return null; }
+  return users(ss).find(u => u.name === s.name && u.pin === s.pin) || null;
+}
+
+function pub(u) { return { name: u.name, locations: u.locations }; }
+
+function nextMidnightDubai() {
+  const day = 86400000, dubai = 4 * 3600000;
+  return (Math.floor((Date.now() + dubai) / day) + 1) * day - dubai;
+}
+
+function cleanSessions() {
+  const props = PropertiesService.getScriptProperties();
+  const all = props.getProperties();
+  const now = Date.now();
+  Object.keys(all).forEach(k => {
+    if (k.indexOf('s_') !== 0) return;
+    try { if (JSON.parse(all[k]).exp < now) props.deleteProperty(k); } catch (e) { props.deleteProperty(k); }
+  });
+}
+
+// Run by an optional time trigger so the script is already awake when someone opens the app.
+function keepWarm() {
+  users(SpreadsheetApp.openById(SHEET_ID));
 }
 
 function readAll(sh, user) {
