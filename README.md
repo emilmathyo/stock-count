@@ -78,3 +78,9 @@ This leaves the main website alone. It can take up to an hour to start working.
 - New tyres added through "Tyre not in the list? Add it" have the category **Tyre (NEW product)** or **Tyre (NEW year)**. Filter on these to add them to the product master.
 - Column K (Key) in the Stock Count tab is used by the app to find rows. Don't edit or sort it on its own. Sorting whole rows is fine.
 - Anyone who has the link can open the page, but they see nothing without a valid PIN.
+
+## Fixing a finished zone
+Anyone can tap **Reopen to fix** on a finished zone while the count wave is open (only when no other zone is being counted). Change or delete counts, then tap **Zone finished** again. Every change is in the Activity Log. Once Geema closes the wave, nothing can be changed.
+
+## Dashboard (Geema)
+Tap **Dashboard** on the shop screen to see every count wave for that shop, the stock in each zone for the latest wave (sort by zone, most stock or biggest change), a table of zones across the last 4 waves, and each wave's report.

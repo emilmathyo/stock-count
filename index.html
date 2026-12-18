@@ -265,11 +265,11 @@ header :focus-visible{outline-color:#fff}
 .rsum{font-size:13px;color:var(--mute);margin:10px 0 0}
 .rbtn{width:100%;margin-top:14px;background:var(--ink);color:var(--bg);font-weight:700;font-size:16px;min-height:50px}
 </style>
-<div id="rep" hidden><div class="rh"><button id="repX">‹ Back</button><b>Report</b><select id="repWave" aria-label="Choose a count wave"></select></div><div id="repBody"></div></div>
+<div id="rep" hidden><div class="rh"><button id="repX">‹ Back</button><b id="repTitle">Report</b><select id="repWave" aria-label="Choose a count wave"></select></div><div id="repBody"></div></div>
 <div id="ask" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT"></h3><p id="askP"></p><button id="askOk"></button><button id="askNo">Cancel</button></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=17"></script>
+<script src="config.js?v=18"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -292,7 +292,7 @@ let kind=ls.get('mt_kind')==='B'?'B':'T';
 const kindName=()=>kind==='T'?'Tyres':'Batteries';
 const dubaiDay=d=>{try{return new Date(d).toLocaleDateString('en-CA',{timeZone:'Asia/Dubai'})}catch(e){return ''}};
 const isToday=r=>dubaiDay(r.at)===dubaiDay(Date.now());
-function title(){const z=curZone();$('listTitle').textContent=kindName()+' counted today'+(z?' in '+z:loc?' at '+loc:'')}
+function title(){const z=curZone();$('listTitle').textContent=kindName()+' counted'+(z?' in '+z:loc?' at '+loc:'')}
 function setLoc(l){loc=l;drawZ();$('shopName').textContent=l||'–';title();renderDone();refresh()}
 function setKind(k){
   kind=k;ls.set('mt_kind',k);for(const b of $('kind').children)b.setAttribute('aria-pressed',b.dataset.k===k);
@@ -379,7 +379,7 @@ function refresh(){
   const zone=curZone(),wave=wv();
   const need=!user?'Log in first':!loc?'Choose the shop at the top':!zone?'No zone open – start a zone first':!year?'Choose the year':'';
   b.disabled=!!need||!db||saving;b.textContent=need||(!db?'Saving not available':'Save as '+user.name);
-  const w=$('warn');const old0=year&&loc&&zone&&wave&&rows.get(idOf(year[1],loc,zone,wave.id)),old=old0&&isToday(old0)?old0:null;
+  const w=$('warn');const old0=year&&loc&&zone&&wave&&rows.get(idOf(year[1],loc,zone,wave.id)),old=old0||null;
   if(old){w.hidden=false;w.textContent=`Already counted in ${zone}: ${old.qty} pcs by ${old.by||'someone'}. Saving will replace it.`}else w.hidden=true;
 }
 $('save').addEventListener('click',async()=>{
@@ -574,17 +574,17 @@ $('wBack').addEventListener('click',()=>{if(!wStep){closeAdd();return}if(/check/
 
 /* saved list */
 function renderDone(){
-  const all=[...rows.entries()].filter(([,r])=>isToday(r)&&(!loc||r.loc===loc)&&(!curZone()||r.zone===curZone())&&String(r.cat||'').startsWith(kind==='T'?'Tyre':'Battery')).sort((a,b)=>String(b[1].at).localeCompare(String(a[1].at)));
+  const all=[...rows.entries()].filter(([,r])=>(!wv()||!r.wave||r.wave===wv().id)&&(!loc||r.loc===loc)&&(!curZone()||r.zone===curZone())&&String(r.cat||'').startsWith(kind==='T'?'Tyre':'Battery')).sort((a,b)=>String(b[1].at).localeCompare(String(a[1].at)));
   const pcs=all.reduce((s,[,r])=>s+(+r.qty||0),0);
   $('sum').textContent=all.length?`${all.length} items · ${pcs} pcs`:'';
   const list=showAll?all:all.slice(0,30);$('more').hidden=all.length<=30||showAll;
-  $('done').innerHTML=list.length?list.map(([id,r])=>`<li><span class="n">${esc(r.qty)}</span><span class="t">${esc(r.product)} · ${esc(r.variant)}${r.isNew?'<span class="newtag">'+esc(r.isNew)+'</span>':''}<small>${r.zone?esc(r.zone)+' · ':''}${esc(r.by)} · ${esc(new Date(r.at).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</small></span><button class="del" data-id="${esc(id)}">Delete</button></li>`).join(''):`<li style="display:block;color:var(--mute)">${db?'Nothing counted here today.':'Connecting…'}</li>`;
+  $('done').innerHTML=list.length?list.map(([id,r])=>`<li><span class="n">${esc(r.qty)}</span><span class="t">${esc(r.product)} · ${esc(r.variant)}${r.isNew?'<span class="newtag">'+esc(r.isNew)+'</span>':''}<small>${r.zone?esc(r.zone)+' · ':''}${esc(r.by)} · ${esc(new Date(r.at).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</small></span><button class="del" data-id="${esc(id)}">Delete</button></li>`).join(''):`<li style="display:block;color:var(--mute)">${db?'Nothing counted in this zone yet.':'Connecting…'}</li>`;
 }
 $('more').addEventListener('click',()=>{showAll=true;renderDone()});
 $('done').addEventListener('click',async e=>{
   const b=e.target.closest('.del');if(!b||!db)return;
   if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again';setTimeout(()=>{if(b.isConnected){b.dataset.sure='';b.textContent='Delete'}},3000);return}
-  try{await db.doc('stock/'+b.dataset.id).delete();toast('Deleted')}catch(err){toast('Could not delete.',1)}
+  try{await db.doc('stock/'+b.dataset.id).delete();toast('Deleted')}catch(err){toast(err.message==='zone closed'?'This zone is finished. Tap Reopen to fix first.':'Could not delete. '+(err.message==='net'?'Check internet.':err.message),1)}
 });
 
 renderDone();
@@ -600,7 +600,7 @@ async function call(action,data){
 }
 const adapter={doc:p=>{const key=p.split('/')[1];return{
   set:async d=>{await call('save',{key,row:d});d.key=key;d.isNew=d.isNew||'';d.by=user?user.name:d.by;rows.set(key,d);ls.set('mt_rows',JSON.stringify([...rows.values()]));renderDone();refresh();setTimeout(pull,800)},
-  delete:async()=>{await call('delete',{key});rows.delete(key);ls.set('mt_rows',JSON.stringify([...rows.values()]));renderDone();refresh()}}}};
+  delete:async()=>{await call('delete',{key,loc});rows.delete(key);ls.set('mt_rows',JSON.stringify([...rows.values()]));renderDone();refresh()}}}};
 function offline(m){const o=$('offline');o.hidden=!m;o.textContent=m||''}
 async function pull(){
   if(pulling||!tok||!user)return;pulling=true;
@@ -641,13 +641,14 @@ function applySnap(j){
   paintZ();drawWave();title();renderDone();refresh();
 }
 /* interactive report (managers) */
-let R=null;const rf={kind:'all',zone:'',q:'',sort:'zone',max:150};
-async function openReport(wave){
-  $('rep').hidden=false;$('repBody').innerHTML='<p class="rs" style="margin-top:20px">Loading report…</p>';
-  try{R=await call('report',{loc,wave});rf.kind='all';rf.zone='';rf.q='';rf.max=150;drawReport()}
+let R=null,mode='report';const rf={kind:'all',zone:'',q:'',sort:'zone',max:150};
+let fromDash=false;
+async function openReport(wave,zone,viaDash){
+  fromDash=!!viaDash;mode='report';$('rep').hidden=false;$('repWave').hidden=false;$('repTitle').textContent='Report';$('repBody').innerHTML='<p class="rs" style="margin-top:20px">Loading report…</p>';$('rep').scrollTo(0,0);
+  try{R=await call('report',{loc,wave});rf.kind='all';rf.zone=zone||'';rf.q='';rf.max=150;drawReport()}
   catch(e){$('repBody').innerHTML='<p class="rs" style="margin-top:20px">Could not load the report. '+esc(e.message==='net'?'Check internet.':e.message)+'</p>'}
 }
-$('repX').addEventListener('click',()=>{$('rep').hidden=true});
+$('repX').addEventListener('click',()=>{if(fromDash&&D){fromDash=false;drawDash()}else $('rep').hidden=true});
 $('repWave').addEventListener('change',()=>openReport($('repWave').value));
 function repItems(){
   const q=norm(rf.q);
@@ -658,6 +659,7 @@ function repItems(){
   return it;
 }
 function drawReport(){
+  mode='report';
   const w=R.wave;$('repWave').innerHTML=R.waves.map(x=>`<option value="${esc(x.id)}"${w&&x.id===w.id?' selected':''}>${esc(x.id)}${x.status==='Open'?' (open)':''}</option>`).join('');
   if(!w){$('repBody').innerHTML='<p class="rs" style="margin-top:20px">No count waves yet at '+esc(loc)+'.</p>';return}
   const zs=ZONES[loc]||[],sum=a=>a.reduce((s,i)=>s+i.qty,0);
@@ -682,6 +684,7 @@ function drawReport(){
   <button class="rbtn" id="repCsv">Download as spreadsheet (CSV)</button>`;
 }
 $('repBody').addEventListener('click',e=>{
+  if(mode!=='report')return;
   const z=e.target.closest('.zb');if(z){rf.zone=rf.zone===z.dataset.z?'':z.dataset.z;rf.max=150;drawReport();return}
   const k=e.target.closest('#repKind button');if(k){rf.kind=k.dataset.k;rf.max=150;drawReport();return}
   if(e.target.closest('#repMore')){rf.max+=150;drawReport();return}
@@ -693,6 +696,41 @@ $('repBody').addEventListener('click',e=>{
 });
 $('repBody').addEventListener('change',e=>{if(e.target.id==='repSort'){rf.sort=e.target.value;drawReport()}});
 let repT;$('repBody').addEventListener('input',e=>{if(e.target.id!=='repQ')return;rf.q=e.target.value;clearTimeout(repT);repT=setTimeout(()=>{const pos=e.target.selectionStart;drawReport();const n=$('repQ');n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}},250)});
+
+/* dashboard (managers): every wave and the stock in each zone */
+let D=null,dsort='zone';
+async function openDash(){
+  fromDash=false;$('rep').hidden=false;$('repWave').hidden=true;$('repTitle').textContent='Dashboard';$('repBody').innerHTML='<p class="rs" style="margin-top:20px">Loading dashboard…</p>';$('rep').scrollTo(0,0);
+  mode='dash';
+  try{D=await call('dashboard',{loc});drawDash()}
+  catch(e){$('repBody').innerHTML='<p class="rs" style="margin-top:20px">Could not load the dashboard. '+esc(e.message==='net'?'Check internet.':e.message)+'</p>'}
+}
+function drawDash(){
+  mode='dash';
+  $('repWave').hidden=true;$('repTitle').textContent='Dashboard';
+  const W=D.waves,zs=D.zones||[];
+  if(!W.length){$('repBody').innerHTML='<div class="rt">'+esc(loc)+'</div><p class="rs">No count waves yet. Start one from the shop screen.</p>';return}
+  const cur=W[0],prev=W[1],cols=W.slice(0,4);
+  const zu=(w,z)=>(w.zones[z]||{}).units||0,diff=(a,b)=>{const d=a-b;return d>0?'+'+d:String(d)};
+  let rowsZ=zs.map(z=>({z,u:zu(cur,z),p:prev?zu(prev,z):null}));
+  if(dsort==='most')rowsZ.sort((a,b)=>b.u-a.u);else if(dsort==='change'&&prev)rowsZ.sort((a,b)=>Math.abs(b.u-b.p)-Math.abs(a.u-a.p));
+  const mx=Math.max(1,...rowsZ.map(r=>r.u));
+  $('repBody').innerHTML=`<div class="rt">${esc(loc)}</div><p class="rs">${W.length} count wave${W.length>1?'s':''} · latest ${esc(cur.id)}${cur.status==='Open'?' (open now)':''}</p>
+  <div class="kpi"><div><b>${cur.units}</b><span>units in latest wave</span></div><div><b>${prev?diff(cur.units,prev.units):'–'}</b><span>${prev?'vs '+esc(prev.id):'no earlier wave'}</span></div>
+  <div><b>${cur.done}/${zs.length}</b><span>zones finished</span></div><div><b>${cur.items}</b><span>items counted</span></div></div>
+  <div class="rsec" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>Stock per zone · latest wave · tap a zone</span>
+  <select id="dSort" style="color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px;min-height:36px;font-size:13px"><option value="zone"${dsort==='zone'?' selected':''}>By zone</option><option value="most"${dsort==='most'?' selected':''}>Most stock</option>${prev?`<option value="change"${dsort==='change'?' selected':''}>Biggest change</option>`:''}</select></div>
+  ${rowsZ.map(r=>`<button class="zb" data-dz="${esc(r.z)}"><span class="zn">${esc(r.z)}${prev?`<small>${r.u===r.p?'same as last wave':esc(diff(r.u,r.p))+' vs last wave'}</small>`:''}</span><span class="bar"><i style="width:${(r.u/mx*100).toFixed(1)}%"></i></span><span class="zu">${r.u}</span></button>`).join('')}
+  ${cols.length>1?`<div class="rsec">Zones across waves (units)</div><div class="scroll"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th style="text-align:start;padding:6px 4px;border-bottom:2px solid var(--ink)">Zone</th>${cols.map(w=>`<th style="text-align:end;padding:6px 4px;border-bottom:2px solid var(--ink);white-space:nowrap">${esc(w.id.replace(/^[A-Z]+-/,''))}</th>`).join('')}</tr></thead><tbody>${zs.map(z=>`<tr><td style="padding:6px 4px;border-bottom:1px solid var(--line)">${esc(z)}</td>${cols.map(w=>`<td style="text-align:end;padding:6px 4px;border-bottom:1px solid var(--line);font-weight:${w===cur?700:400}">${zu(w,z)}</td>`).join('')}</tr>`).join('')}<tr><td style="padding:6px 4px;font-weight:700">Total</td>${cols.map(w=>`<td style="text-align:end;padding:6px 4px;font-weight:700">${w.units}</td>`).join('')}</tr></tbody></table></div>`:''}
+  <div class="rsec">All count waves · tap one for its report</div>
+  ${W.map(w=>`<button class="zb" data-dw="${esc(w.id)}" style="grid-template-columns:minmax(0,1fr) auto"><span class="zn">${esc(w.id)}<small>${w.status==='Open'?'Open now':'Closed '+esc(tm(w.closedAt))+' by '+esc(w.closedBy)} · ${w.done}/${zs.length} zones · ${w.items} item${w.items===1?'':'s'}</small></span><span class="zu">${w.units}</span></button>`).join('')}`;
+}
+$('repBody').addEventListener('click',e=>{
+  if(mode!=='dash')return;
+  const z=e.target.closest('[data-dz]');if(z&&D){openReport(D.waves[0].id,z.dataset.dz,true);return}
+  const w=e.target.closest('[data-dw]');if(w){openReport(w.dataset.dw,'',true)}
+});
+$('repBody').addEventListener('change',e=>{if(mode==='dash'&&e.target.id==='dSort'){dsort=e.target.value;drawDash()}});
 
 /* count waves and zones */
 const tm=d=>{try{return d?new Date(d).toLocaleString([], {weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}catch(e){return ''}};
@@ -714,7 +752,7 @@ function drawWave(){
   if(!w){
     area.hidden=true;if(sel)back();
     const rp=mgr&&reports[loc];
-    box.innerHTML=`<div class="wcard"><h2>No count is open at ${esc(loc)}</h2><p class="sub">${mgr?'Start a count wave when the team is ready. Each wave starts from zero.':'Ask Geema to start the count.'}</p>${mgr?'<button class="zbtn wide" data-a="startWave">Start count wave</button>':''}${rp?`<button class="zbtn wide" style="background:var(--card);color:var(--ink)" data-a="report" data-w="${esc(rp.wave)}">View last report · ${esc(rp.wave)}</button>`:''}${rp&&/^https:\/\/docs\.google\.com\//.test(rp.url)?`<p class="sub" style="margin:10px 0 0">Closed ${esc(tm(rp.closedAt))}. <a href="${esc(rp.url)}" target="_blank" rel="noopener" style="color:var(--ink);font-weight:700">Open in Google Sheet</a></p>`:''}</div>`;
+    box.innerHTML=`<div class="wcard"><h2>No count is open at ${esc(loc)}</h2><p class="sub">${mgr?'Start a count wave when the team is ready. Each wave starts from zero.':'Ask Geema to start the count.'}</p>${mgr?'<button class="zbtn wide" data-a="startWave">Start count wave</button><button class="zbtn wide" style="background:var(--card);color:var(--ink)" data-a="dash">Dashboard · all waves</button>':''}${rp?`<button class="zbtn wide" style="background:var(--card);color:var(--ink)" data-a="report" data-w="${esc(rp.wave)}">View last report · ${esc(rp.wave)}</button>`:''}${rp&&/^https:\/\/docs\.google\.com\//.test(rp.url)?`<p class="sub" style="margin:10px 0 0">Closed ${esc(tm(rp.closedAt))}. <a href="${esc(rp.url)}" target="_blank" rel="noopener" style="color:var(--ink);font-weight:700">Open in Google Sheet</a></p>`:''}</div>`;
     return;
   }
   const z0=curZone(),done=w.zones.filter(z=>z.status==='Finished').length;
@@ -725,11 +763,11 @@ function drawWave(){
       if(z&&z.status==='Finished')return `<div class="zrow"><div><b>${esc(zn)}</b><span class="st done">Done</span><small>${esc(z.finishedBy)} · ${esc(tm(z.finishedAt))} · ${esc(z.items)} items · ${esc(z.units)} pcs</small></div>${zc?'<span></span>':`<button class="zlink" data-a="reopenZone" data-z="${esc(zn)}">Reopen</button>`}</div>`;
       if(z&&z.status==='Counting')return `<div class="zrow"><div><b>${esc(zn)}</b><span class="st">Counting</span><small>${esc(z.startedBy)} · since ${esc(tm(z.startedAt))}</small></div><button class="zlink" data-a="finishZone" data-z="${esc(zn)}">Mark finished</button></div>`;
       return `<div class="zrow"><div><b>${esc(zn)}</b><small>Not counted yet</small></div><span></span></div>`};
-    box.innerHTML=`<div class="wcard"><h2>Count wave ${esc(w.id)}</h2><p class="sub">Started by ${esc(w.startedBy)} · ${esc(tm(w.startedAt))} · <b>${done} of ${zs.length} zones done</b>${zc?' · counting '+esc(zc.zone)+' now':''}</p>${zs.map(mrow).join('')}${zc?'<p class="sub" style="margin:12px 0 0">You can close the wave when no zone is being counted.</p>':'<button class="zbtn wide" data-a="closeWave">Close count wave and get the report</button>'}<button class="zlink wide" data-a="report">Live report</button></div>`;
+    box.innerHTML=`<div class="wcard"><h2>Count wave ${esc(w.id)}</h2><p class="sub">Started by ${esc(w.startedBy)} · ${esc(tm(w.startedAt))} · <b>${done} of ${zs.length} zones done</b>${zc?' · counting '+esc(zc.zone)+' now':''}</p>${zs.map(mrow).join('')}${zc?'<p class="sub" style="margin:12px 0 0">You can close the wave when no zone is being counted.</p>':'<button class="zbtn wide" data-a="closeWave">Close count wave and get the report</button>'}<div style="display:flex;gap:8px"><button class="zlink wide" data-a="report">Live report</button><button class="zlink wide" data-a="dash">Dashboard</button></div></div>`;
     return;
   }
   const row=zn=>{const z=w.zones.find(x=>x.zone===zn);
-    if(z&&z.status==='Finished')return `<div class="zrow"><div><b>${esc(zn)}</b><span class="st done">Done</span><small>${esc(z.finishedBy)} · ${esc(tm(z.finishedAt))} · ${esc(z.units)} pcs</small></div>${mgr&&!z0?`<button class="zlink" data-a="reopenZone" data-z="${esc(zn)}">Reopen</button>`:'<span></span>'}</div>`;
+    if(z&&z.status==='Finished')return `<div class="zrow"><div><b>${esc(zn)}</b><span class="st done">Done</span><small>${esc(z.finishedBy)} · ${esc(tm(z.finishedAt))} · ${esc(z.units)} pcs</small></div>${!z0?`<button class="zlink" data-a="reopenZone" data-z="${esc(zn)}">Reopen to fix</button>`:'<span></span>'}</div>`;
     if(z&&z.status==='Counting')return `<div class="zrow"><div><b>${esc(zn)}</b><span class="st">Counting</span><small>Started by ${esc(z.startedBy)} · ${esc(tm(z.startedAt))}</small></div><span></span></div>`;
     return `<div class="zrow"><div><b>${esc(zn)}</b><small>Not counted yet</small></div>${z0?'<span></span>':`<button class="zbtn" data-a="startZone" data-z="${esc(zn)}">Start</button>`}</div>`};
   box.innerHTML=`<div class="wcard${z0?' slim':''}">${z0?`<div class="now"><span><small>Counting now</small><b>${esc(z0)}</b></span><button data-a="finishZone" data-z="${esc(z0)}">Zone finished</button></div>`:''}${z0?`<details><summary class="zlink" style="display:block;cursor:pointer">All zones · ${done} of ${zs.length} done</summary>${zs.map(row).join('')}</details>`:`<h2>Count wave ${esc(w.id)}</h2><p class="sub">Started by ${esc(w.startedBy)} · ${esc(tm(w.startedAt))} · ${done} of ${zs.length} zones done</p>${zs.map(row).join('')}${mgr?'<button class="zlink wide" data-a="closeWave">Close this count wave</button>':''}`}</div>`;
@@ -740,10 +778,11 @@ function kindRule(){const ok=(BATTERY_ZONES[loc]||[]).includes(curZone());$('kin
 $('wave').addEventListener('click',async e=>{
   const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,z=b.dataset.z||'',w=wv();
   if(a==='report'){openReport(b.dataset.w||(w&&w.id)||'');return}
+  if(a==='dash'){openDash();return}
   if(a==='startWave'&&await ask('Start a count wave at '+loc+'?','The team can then count '+loc+' zone by zone. Each wave starts from zero.','Start count wave'))act(a,'','Count wave started');
   if(a==='startZone'&&await ask('Start counting '+z+'?','Nobody takes stock from '+z+' until it is finished. Put the "Counting – do not take" sign on it.\n\nSold a tyre from it? Bill it in Odoo first, then count.','Start '+z))act(a,z,z+' started');
-  if(a==='finishZone'&&await ask(z+' finished?',(user.role==='Manager'?'Only do this if the team has counted every tyre and battery in '+z+' and forgot to tap finished.':'Is every tyre and battery in '+z+' counted?')+'\n\nAfter this, '+z+' is locked. Only Geema can open it again.','Yes, '+z+' is finished'))act(a,z,z+' finished and locked');
-  if(a==='reopenZone'&&await ask('Reopen '+z+'?','The team can change the counts in '+z+' again. Finish it again when done.','Reopen '+z))act(a,z,z+' reopened');
+  if(a==='finishZone'&&await ask(z+' finished?',(user.role==='Manager'?'Only do this if the team has counted every tyre and battery in '+z+' and forgot to tap finished.':'Is every tyre and battery in '+z+' counted?')+'\n\nAfter this, '+z+' is locked. To fix something later, tap Reopen to fix.','Yes, '+z+' is finished'))act(a,z,z+' finished and locked');
+  if(a==='reopenZone'&&await ask('Reopen '+z+' to fix it?','You can change or delete counts in '+z+'. Nobody takes stock from it while it is open.\n\nTap Zone finished again when done.','Reopen '+z))act(a,z,z+' reopened – fix it, then tap Zone finished');
   if(a==='closeWave'){const left=(ZONES[loc]||[]).filter(zn=>!w.zones.some(x=>x.zone===zn&&x.status==='Finished'));
     if(await ask('Close count wave '+w.id+'?',(left.length?'Not counted: '+left.join(', ')+'.\n\n':'All zones are counted.\n\n')+'The report is saved in the Google Sheet and emailed to you. The next count starts from zero.','Close count wave'))act(a,'','Count wave closed – report is in the sheet')}
 });

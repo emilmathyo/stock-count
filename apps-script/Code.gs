@@ -16,7 +16,9 @@
  *  - Closing a wave writes a report tab ("Report AQ-2027-01-05") with every zone and every count,
  *    plus empty "Odoo qty at zone finish" cells to compare against Odoo.
  *
- * The team sees and can delete only today's counts in the open zone. Every wave stays in the sheet.
+ * The team sees the counts of the open wave only, and can change or delete counts in the zone that is open.
+ * Anyone at the shop can reopen a finished zone while the wave is open, to fix it, then finish it again.
+ * Every wave stays in the sheet.
  * Every save, delete and zone step is written to the Activity Log under the person's name.
  *
  * Login: the PIN is sent once. The phone then gets a session pass that works until midnight (Dubai time),
@@ -88,6 +90,10 @@ function handle(e) {
   const manager = user.role === 'Manager';
 
   // Interactive report for Managers: one wave (open or closed) with every zone and every counted item.
+  if (req.action === 'dashboard') {
+    if (!manager) return out({ ok: false, error: 'not allowed' });
+    return out(Object.assign({ ok: true }, dashboardData(ss, sh, loc)));
+  }
   if (req.action === 'report') {
     if (!manager) return out({ ok: false, error: 'not allowed' });
     return out(Object.assign({ ok: true }, reportData(ss, sh, loc, String(req.wave || ''))));
@@ -139,7 +145,6 @@ function handle(e) {
         zs.getRange(z.row, 4, 1, 7).setValues([['Finished', z.startedBy, z.startedAt, user.name, new Date(), t.items, t.units]]);
         logStep(ss, user.name, 'Zone finished', loc, zone, wave.id);
       } else {
-        if (!manager) return out({ ok: false, error: 'not allowed' });
         if (!z || z.status !== 'Finished') return out({ ok: false, error: zone + ' is not finished.' });
         if (counting) return out({ ok: false, error: counting.zone + ' is still being counted. Finish it first.' });
         zs.getRange(z.row, 4, 1, 7).setValues([['Counting', z.startedBy, z.startedAt, '', '', '', '']]);
@@ -176,7 +181,6 @@ function handle(e) {
       if (!row) return out({ ok: true });
       if (String(old[0]) !== loc || String(old[11]) !== wave.id) return out({ ok: false, error: 'not allowed' });
       if (!counting || counting.zone !== String(old[1])) return out({ ok: false, error: 'zone closed' });
-      if (dubaiDay(old[9]) !== dubaiDay(new Date())) return out({ ok: false, error: 'not allowed' }); // only today's counts can be deleted
       sh.deleteRow(row);
       log(ss, user.name, 'Deleted', old, old[7], '');
       return out({ ok: true });
@@ -216,6 +220,32 @@ function openWave(ss, loc) {
     }
   }
   return null;
+}
+
+// Every wave of a shop with units and items per zone, newest first.
+function dashboardData(ss, sh, loc) {
+  const ws = ss.getSheetByName(WAVES_TAB);
+  const last = ws.getLastRow();
+  const waves = last < 2 ? [] : ws.getRange(2, 1, last - 1, 9).getValues().filter(v => String(v[1]) === loc)
+    .map(v => ({ id: String(v[0]), status: String(v[2]), startedBy: String(v[3]), startedAt: iso(v[4]), closedBy: String(v[5]), closedAt: iso(v[6]), zones: {}, units: 0, items: 0, done: 0 }));
+  const byId = {};
+  waves.forEach(w => { byId[w.id] = w; });
+  const n = sh.getLastRow();
+  if (n >= 2) sh.getRange(2, 1, n - 1, COLS).getValues().forEach(r => {
+    const w = byId[String(r[11])];
+    if (!w || String(r[0]) !== loc) return;
+    const z = String(r[1]), q = Number(r[7]) || 0;
+    w.zones[z] = w.zones[z] || { units: 0, items: 0, tyres: 0, batteries: 0 };
+    w.zones[z].units += q; w.zones[z].items += 1;
+    if (String(r[2]).indexOf('Battery') === 0) w.zones[z].batteries += q; else w.zones[z].tyres += q;
+    w.units += q; w.items += 1;
+  });
+  const zs = ss.getSheetByName(ZONES_TAB), zl = zs.getLastRow();
+  if (zl >= 2) zs.getRange(2, 1, zl - 1, 4).getValues().forEach(r => {
+    const w = byId[String(r[0])];
+    if (w && String(r[1]) === loc && String(r[3]) === 'Finished') w.done += 1;
+  });
+  return { zones: ZONES[loc], waves: waves.reverse() };
 }
 
 function reportData(ss, sh, loc, waveId) {
@@ -438,14 +468,13 @@ function keepWarm() {
   users(SpreadsheetApp.openById(SHEET_ID));
 }
 
-// Today's counts in each shop's open wave.
+// Counts of each shop's open wave (earlier waves are never sent to the phone).
 function readAll(sh, user, waves) {
   const last = sh.getLastRow();
   if (last < 2) return [];
-  const today = dubaiDay(new Date());
   return sh.getRange(2, 1, last - 1, COLS).getValues()
     .filter(v => v[10] && user.locations.indexOf(String(v[0])) >= 0 && waves[String(v[0])] &&
-      String(v[11]) === waves[String(v[0])].id && dubaiDay(v[9]) === today)
+      String(v[11]) === waves[String(v[0])].id)
     .map(v => ({
       loc: String(v[0]), zone: String(v[1]), cat: String(v[2]), product: String(v[3]), ref: String(v[4]),
       variant: String(v[5]), vref: String(v[6]), qty: Number(v[7]) || 0, by: String(v[8]),
