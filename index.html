@@ -17,6 +17,8 @@
 .logo{display:block;height:60px;width:auto;margin:0 auto;filter:invert(1)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+html,body,button,input,a,summary,label{touch-action:manipulation}
+button{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.big{font-family:"Space Grotesk",Inter,sans-serif}
 button,input{font:inherit;color:inherit}
@@ -77,9 +79,13 @@ header :focus-visible{outline-color:#fff}
 .zrow .st.done{background:var(--ink);color:var(--bg)}
 .zbtn{background:var(--ink);color:var(--bg);font-weight:700;font-size:16px;padding:0 16px;min-height:48px}
 .zlink{background:none;color:var(--ink);text-decoration:underline;font-weight:700;font-size:14px;min-height:44px;padding:0 6px}
-.now{background:var(--ink);color:var(--bg);border-radius:14px;padding:14px;margin-bottom:12px}
-.now b{display:block;font:700 26px/1.1 "Space Grotesk",sans-serif;margin:2px 0 10px}
-.now button{width:100%;background:var(--bg);color:var(--ink);font-weight:700;font-size:18px;min-height:56px}
+.now{display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 14px}
+.now span{flex:1;line-height:1.15}
+.now small{display:block;font-size:12px;opacity:.7}
+.now b{display:block;font:700 19px/1.15 "Space Grotesk",sans-serif}
+.now button{flex:none;background:var(--bg);color:var(--ink);font-weight:700;font-size:15px;min-height:44px;padding:0 14px;border-radius:10px}
+.wcard.slim{padding:8px;border-width:2px}
+.wcard.slim details summary{padding:8px 6px 2px!important;font-size:13px;min-height:0}
 .wide{width:100%;margin-top:12px}
 #ask{position:fixed;inset:0;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);z-index:25;display:grid;place-items:center;padding:20px;color-scheme:dark;animation:fade .18s ease-out}
 @keyframes fade{from{opacity:0}to{opacity:1}}
@@ -138,9 +144,10 @@ header :focus-visible{outline-color:#fff}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .chip{background:var(--bg);border:2px solid var(--line);font-weight:700;font-size:19px;padding:0 20px;min-width:96px}
 .chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-.qty{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;gap:8px}
-.qty button{background:var(--bg);border:2px solid var(--line);font-size:32px;font-weight:700;min-height:68px}
-.qty input{text-align:center;font-size:34px;font-weight:700;font-family:"Space Grotesk",sans-serif;min-height:68px}
+.qty{display:grid;grid-template-columns:84px minmax(0,1fr) 84px;gap:10px}
+.qty button{background:var(--ink);color:var(--bg);border:0;font-size:36px;font-weight:700;min-height:72px;border-radius:18px;transition:transform .08s}
+.qty button:active{transform:scale(.94)}
+.qty input{text-align:center;font-size:36px;font-weight:700;font-family:"Space Grotesk",sans-serif;min-height:72px}
 #warn{background:var(--bg);border:2px solid var(--ink);font-weight:600;border-radius:12px;padding:10px 12px;font-size:15px;margin-top:12px}
 #save{width:100%;background:var(--ink);color:var(--bg);font-size:21px;font-weight:700;min-height:64px;margin-top:18px}
 #save:disabled{opacity:.45}
@@ -215,7 +222,7 @@ header :focus-visible{outline-color:#fff}
 <div id="ask" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT"></h3><p id="askP"></p><button id="askOk"></button><button id="askNo">Cancel</button></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=9"></script>
+<script src="config.js?v=10"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -254,7 +261,7 @@ fetch('products.json').then(async r=>{
   const rd=r.body.getReader();const parts=[];let got=0;
   for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('status').textContent='Loading product list… '+Math.round(got/1024)+' KB'}
   const txt=new TextDecoder().decode(await new Blob(parts).arrayBuffer());
-  items=JSON.parse(txt).map(([c,name,ref,brand,size,vars,pattern])=>({c,name,ref,brand,vars,pattern:pattern||'',sz:name.split(' ')[0],ls:name.split(' ')[1]||'',key:norm(name)+' '+norm(size)+' '+norm(ref)+' '+name.toLowerCase()}));
+  items=JSON.parse(txt).map(([c,name,ref,brand,size,vars,pattern])=>({c,name,ref,brand,vars:vars.map(v=>typeof v==='string'?[v,ref+'-'+v.slice(-2)]:v),pattern:pattern||'',sz:name.split(' ')[0],ls:name.split(' ')[1]||'',key:norm(name)+' '+norm(size)+' '+norm(ref)+' '+name.toLowerCase()}));
   search();
 }).catch(()=>{$('status').textContent='Could not load the product list. Pull down to reload the page.'});
 
@@ -580,7 +587,7 @@ function drawWave(){
     if(z&&z.status==='Finished')return `<div class="zrow"><div><b>${esc(zn)}</b><span class="st done">Done</span><small>${esc(z.finishedBy)} · ${esc(tm(z.finishedAt))} · ${esc(z.units)} pcs</small></div>${mgr&&!z0?`<button class="zlink" data-a="reopenZone" data-z="${esc(zn)}">Reopen</button>`:'<span></span>'}</div>`;
     if(z&&z.status==='Counting')return `<div class="zrow"><div><b>${esc(zn)}</b><span class="st">Counting</span><small>Started by ${esc(z.startedBy)} · ${esc(tm(z.startedAt))}</small></div><span></span></div>`;
     return `<div class="zrow"><div><b>${esc(zn)}</b><small>Not counted yet</small></div>${z0?'<span></span>':`<button class="zbtn" data-a="startZone" data-z="${esc(zn)}">Start</button>`}</div>`};
-  box.innerHTML=`<div class="wcard">${z0?`<div class="now">Counting now<b>${esc(z0)}</b><button data-a="finishZone" data-z="${esc(z0)}">${esc(z0)} finished</button></div>`:''}${z0?`<details><summary class="zlink" style="display:block;padding:10px 0;cursor:pointer">All zones · ${done} of ${zs.length} done</summary>${zs.map(row).join('')}</details>`:`<h2>Count wave ${esc(w.id)}</h2><p class="sub">Started by ${esc(w.startedBy)} · ${esc(tm(w.startedAt))} · ${done} of ${zs.length} zones done</p>${zs.map(row).join('')}${mgr?'<button class="zlink wide" data-a="closeWave">Close this count wave</button>':''}`}</div>`;
+  box.innerHTML=`<div class="wcard${z0?' slim':''}">${z0?`<div class="now"><span><small>Counting now</small><b>${esc(z0)}</b></span><button data-a="finishZone" data-z="${esc(z0)}">Zone finished</button></div>`:''}${z0?`<details><summary class="zlink" style="display:block;cursor:pointer">All zones · ${done} of ${zs.length} done</summary>${zs.map(row).join('')}</details>`:`<h2>Count wave ${esc(w.id)}</h2><p class="sub">Started by ${esc(w.startedBy)} · ${esc(tm(w.startedAt))} · ${done} of ${zs.length} zones done</p>${zs.map(row).join('')}${mgr?'<button class="zlink wide" data-a="closeWave">Close this count wave</button>':''}`}</div>`;
   area.hidden=!z0;if(!z0&&sel)back();
 }
 $('wave').addEventListener('click',async e=>{

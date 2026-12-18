@@ -72,7 +72,7 @@ This leaves the main website alone. It can take up to an hour to start working.
    - Android: ⋮ → **Add to Home screen**
 
 ## Updating the product list
-`products.json` is built from the **LIVE - Product Master Data v2** sheet (https://docs.google.com/spreadsheets/d/15N1Y4ihRadZdSGp0ZfQE9UgVHbBaq1yBloafZiOJQ2k): 7,368 tyres (incl. Truck & Bus and 16-inch light truck) and 279 batteries. To refresh it, ask Claude to rebuild it from the latest export and commit the new file.
+`products.json` is built from the **LIVE - Product Master Data v2** sheet (https://docs.google.com/spreadsheets/d/15N1Y4ihRadZdSGp0ZfQE9UgVHbBaq1yBloafZiOJQ2k): 7,368 tyres (incl. Truck & Bus and 16-inch light truck), each countable as 2024, 2025 or 2026 (plus any other year in the master) and 279 batteries. To refresh it, ask Claude to rebuild it from the latest export and commit the new file.
 
 ## Notes
 - New tyres added through "Tyre not in the list? Add it" have the category **Tyre (NEW product)** or **Tyre (NEW year)**. Filter on these to add them to the product master.
