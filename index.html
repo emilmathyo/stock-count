@@ -221,13 +221,13 @@ header :focus-visible{outline-color:#fff}
 #shopNote{color:#bdbdbd;margin:0 0 18px;min-height:1.2em}
 #shopList{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:14px}
 #shopBox .in{max-width:440px!important}
-#shopList button{position:relative;display:grid;justify-items:center;gap:10px;padding:18px 10px 16px;border-radius:22px;color:#fff;
+#shopList button{position:relative;display:grid;justify-items:center;gap:10px;padding:26px 10px 20px;border-radius:22px;color:#fff;
  background:linear-gradient(165deg,#333 0%,#181818 55%,#0b0b0b 100%);border:1px solid rgba(255,255,255,.18);
  box-shadow:0 1px 0 rgba(255,255,255,.14) inset,0 18px 40px rgba(0,0,0,.55),0 0 40px rgba(255,255,255,.06);transition:transform .12s,box-shadow .2s}
 #shopList button:active{transform:scale(.96)}
 #shopList button:hover{box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 18px 40px rgba(0,0,0,.55),0 0 56px rgba(255,255,255,.14)}
 #shopList button:disabled{opacity:.45}
-#shopList svg{width:100%;max-width:150px;height:auto;filter:drop-shadow(0 0 14px rgba(255,255,255,.18))}
+#shopList svg{width:64px;height:64px;filter:drop-shadow(0 0 12px rgba(255,255,255,.22))}
 #shopList .sn{font:700 22px/1.1 "Space Grotesk",sans-serif}
 #shopList .sz{font-size:12px;color:#b5b5b5;margin-top:-6px}
 #shopList .here{position:absolute;top:10px;right:10px;font-size:11px;font-weight:700;background:#fff;color:#000;border-radius:6px;padding:1px 7px}
@@ -237,7 +237,7 @@ header :focus-visible{outline-color:#fff}
 <div id="ask" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT"></h3><p id="askP"></p><button id="askOk"></button><button id="askNo">Cancel</button></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=15"></script>
+<script src="config.js?v=16"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -582,31 +582,16 @@ function drawLocs(){
   if(L.length===1){if(loc!==L[0])setLoc(L[0])}
   else if(!L.includes(loc)){setLoc('');openShop(false)}
 }
-// Storefront drawing with the shop's name on its hoarding (sign board).
-function shopArt(name){
-  const sign=esc(name.toUpperCase()),fs=sign.length>4?17:22;
-  const stripes=[0,1,2,3,4,5,6,7].map(i=>`<path d="M${14+i*14} 50 h14 v8 a7 7 0 0 1 -14 0z" fill="${i%2?'#bdbdbd':'#fff'}"/>`).join('');
-  return `<svg viewBox="0 0 140 120" aria-hidden="true">
-  <defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#cfcfcf"/></linearGradient>
-  <linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a3a"/><stop offset="1" stop-color="#1a1a1a"/></linearGradient></defs>
-  <rect x="8" y="10" width="124" height="34" rx="6" fill="url(#hg)"/>
-  <line x1="30" y1="44" x2="30" y2="50" stroke="#fff" stroke-width="2"/><line x1="110" y1="44" x2="110" y2="50" stroke="#fff" stroke-width="2"/>
-  <text x="70" y="${27+fs/3}" text-anchor="middle" font-family="Space Grotesk,Inter,sans-serif" font-weight="800" font-size="${fs}" fill="#000" letter-spacing="1">${sign}</text>
-  ${stripes}
-  <rect x="14" y="58" width="112" height="52" fill="url(#wg)" stroke="#fff" stroke-width="1.5"/>
-  <rect x="22" y="66" width="44" height="44" rx="2" fill="#0d0d0d" stroke="#fff" stroke-width="1.5"/>
-  ${[74,80,86,92,98,104].map(y=>`<line x1="24" y1="${y}" x2="64" y2="${y}" stroke="#555" stroke-width="1"/>`).join('')}
-  <rect x="74" y="66" width="44" height="30" rx="2" fill="#111" stroke="#fff" stroke-width="1.5"/>
-  <circle cx="90" cy="84" r="9" fill="none" stroke="#fff" stroke-width="4"/><circle cx="90" cy="84" r="3" fill="#fff"/>
-  <circle cx="106" cy="84" r="7" fill="none" stroke="#cfcfcf" stroke-width="3"/>
-  <line x1="6" y1="110" x2="134" y2="110" stroke="#fff" stroke-width="2"/></svg>`;
+// Simple solid shopfront icon.
+function shopArt(){
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="M10 8h44l6 14a7 7 0 0 1-13 3.5A7 7 0 0 1 32 25.5a7 7 0 0 1-15 0A7 7 0 0 1 4 22zM9 31a10 10 0 0 0 8-1.5 10 10 0 0 0 15 0 10 10 0 0 0 15 0 10 10 0 0 0 8 1.5V56H9zM27 41h10v15H27z"/></svg>`;
 }
 function openShop(change){
   const L=(user?user.locations:[]).filter(l=>ZONES[l]);
   $('shopQ').textContent=change?'Change shop?':(user&&user.role==='Manager'?'Which shop?':'Where are you counting now?');
   $('shopNote').textContent=change?(user.role==='Manager'?'You are managing '+loc+'.':'You are counting at '+loc+'. Everything you save next goes to the shop you choose.'):'Hi '+user.name+'. '+(user.role==='Manager'?'Choose the shop to manage.':'Choose the shop you are standing in.');
   $('shopList').innerHTML=L.map(l=>{const cur=change&&l===loc,z=ZONES[l]||[];
-    return `<button data-l="${esc(l)}"${cur?' disabled':''}>${cur?'<span class="here">Now</span>':''}${shopArt(l)}<span class="sn">${esc(l)}</span><span class="sz">${z.length>1?z.length+' zones':esc(z[0]||'')}</span></button>`}).join('');
+    return `<button data-l="${esc(l)}"${cur?' disabled':''}>${cur?'<span class="here">Now</span>':''}${shopArt()}<span class="sn">${esc(l)}</span><span class="sz">${z.length>1?z.length+' zones':esc(z[0]||'')}</span></button>`}).join('');
   $('shopCancel').hidden=!change;$('shopBox').hidden=false;
 }
 $('shopList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const was=loc;if(sel)back();setLoc(b.dataset.l);$('shopBox').hidden=true;if(was)toast('Now counting at '+b.dataset.l)});
