@@ -109,6 +109,7 @@ header :focus-visible{outline-color:#fff}
 <div id="wave"></div>
 <div id="countArea" hidden>
 <div id="kind" role="group" aria-label="What are you counting?"><button data-k="T" aria-pressed="true">Tyres</button><button data-k="B" aria-pressed="false">Batteries</button></div>
+<div id="editNote" hidden></div>
 <section id="find">
   <div class="step" id="findStep">1 · Find the tyre</div>
   <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Size or brand, e.g. 205 55 16 michelin" aria-label="Search products">
@@ -142,7 +143,7 @@ header :focus-visible{outline-color:#fff}
 .newtag{display:inline-block;border:2px solid var(--ink);font-weight:700;font-size:12px;border-radius:6px;padding:0 6px;margin-inline-start:6px}
 </style>
 <section id="add" hidden>
-  <div class="whead"><button class="link" id="wBack">Cancel</button><span id="wStep"></span></div>
+  <div class="nav whead"><button class="navb" id="wBack">‹ Back</button><b id="wStep"></b><button class="navb" id="wCancel">Cancel</button></div>
   <div id="wSum" hidden></div>
   <div id="wBody"></div>
 </section>
@@ -166,17 +167,17 @@ header :focus-visible{outline-color:#fff}
 .zones .chip{min-width:0;font-size:17px;padding:0 8px;min-height:56px}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 </style>
-<div id="editNote" hidden></div>
 <section id="pick" hidden>
-  <div class="top"><div><h2 id="pName"></h2><p id="pRef"></p></div><button class="link" id="change">Change</button></div>
+  <div class="nav"><button class="navb" id="change">‹ Back</button><b id="pTitle">Count this tyre</b></div>
+  <div class="top"><div><small id="pWas" hidden></small><h2 id="pName"></h2><p id="pRef"></p></div></div>
+  <button class="link" id="pSwap" hidden>Change tyre</button>
   <div class="step" id="yearStep">Year</div>
   <div class="row" id="years"></div>
   <div class="step">How many?</div>
   <div class="qty"><button id="minus" aria-label="One less">−</button><input id="qty" type="number" inputmode="numeric" min="0" value="1" aria-label="Quantity"><button id="plus" aria-label="One more">+</button></div>
-  <div class="step">Zone</div>
-  <div class="zones" id="zones"></div>
+  <div class="zones" id="zones" hidden></div>
   <div id="warn" hidden></div>
-  <button id="save">Save</button>
+  <div class="pacts"><button class="link" id="pCancel" hidden>Cancel</button><button id="save">Save</button></div>
 </section>
 
 <style>
@@ -191,7 +192,13 @@ header :focus-visible{outline-color:#fff}
 #done .n{font-family:"Space Grotesk",sans-serif;font-size:26px;font-weight:700;text-align:center;background:var(--mist);color:var(--gd);border-radius:12px;padding:6px 0}
 #done .t{font-size:15px;line-height:1.3}
 #done .t small{display:block;color:var(--mute);font-size:13px}
-#editNote{margin:8px 0;padding:10px 12px;border:2px solid var(--ink);border-radius:12px;font-size:14px;line-height:1.35}
+.nav{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.nav b{flex:1;font:700 17px "Space Grotesk",sans-serif;text-align:center}
+.navb{background:var(--card);color:var(--ink);border:2px solid var(--ink);border-radius:12px;font-weight:700;font-size:15px;min-height:46px;padding:0 14px}
+#pWas{display:block;color:var(--mute);font-size:14px;font-weight:600;margin-bottom:2px}
+#pSwap{width:100%;margin:2px 0 6px}
+.pacts{display:flex;gap:10px;margin-top:14px}.pacts #save{flex:2;margin:0}.pacts #pCancel{flex:1;min-height:56px}
+#editNote{margin:8px 0;padding:10px 12px;border:2px solid var(--ink);border-radius:12px;font-size:15px;line-height:1.35}
 #editNote b{display:block}
 #editNote button{margin-top:6px;background:none;color:var(--ink);text-decoration:underline;font-weight:700;font-size:14px;min-height:36px;padding:0}
 #done .n{position:relative}
@@ -322,7 +329,7 @@ details>summary.zlink::after{content:"▾"}details[open]>summary.zlink::after{co
 <div id="ask" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT"></h3><p id="askP"></p><button id="askOk"></button><button id="askNo">Cancel</button></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=28"></script>
+<script src="config.js?v=30"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -338,7 +345,7 @@ const wv=()=>waves&&loc?waves[loc]:null;
 const curZone=()=>{const w=wv();const z=w&&w.zones.find(x=>x.status==='Counting');return z?z.zone:''};
 const paintZ=()=>{const z=curZone();$('zones').innerHTML=z?`<span class="chip" aria-pressed="true" style="display:inline-grid;place-items:center">${esc(z)}</span>`:'<span style="color:var(--mute)">No zone open</span>'};
 function drawZ(){paintZ();drawWave()}
-let checks={},chkZone='',idxC=null,editing=null,items=[],sel=null,year=null,loc='',user=null,db=null,rows=new Map(),showAll=false,saving=false;
+let layers=[],checks={},chkZone='',idxC=null,editing=null,items=[],sel=null,year=null,loc='',user=null,db=null,rows=new Map(),showAll=false,saving=false;
 
 /* location + name */
 let kind=ls.get('mt_kind')==='B'?'B':'T';
@@ -434,11 +441,13 @@ function choose(it){
   $('years').innerHTML=it.vars.map((v,i)=>`<button class="chip" data-i="${i}" aria-pressed="${year===v}">${esc(v[0])}${v[2]?' (new)':''}</button>`).join('');
   $('yearStep').hidden=$('years').hidden=it.c==='B';
   $('qty').value=editing?editing.r.qty:1;paintZ();
-  $('find').hidden=true;$('pick').hidden=false;window.scrollTo(0,0);refresh();
+  $('find').hidden=true;$('add').hidden=true;$('pick').hidden=false;openLayer('pick');editMode();drawEditNote();window.scrollTo(0,0);refresh();
 }
 $('years').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;year=sel.vars[+b.dataset.i];for(const c of $('years').children)c.setAttribute('aria-pressed',c===b);refresh()});
-$('change').addEventListener('click',()=>{const r=editing&&editing.r;back();if(r){$('q').value=String(r.product).split(' ')[0];search()}});
-function back(){sel=null;year=null;$('pick').hidden=true;$('find').hidden=false;$('q').focus()}
+$('change').addEventListener('click',()=>{if(editing)cancelEdit();else back()});
+$('pCancel').addEventListener('click',cancelEdit);
+$('pSwap').addEventListener('click',()=>{const r=editing.r;back(true);$('q').value=String(r.product).split(' ')[0];search();drawEditNote()});
+function back(keepEdit){sel=null;year=null;$('pick').hidden=true;$('find').hidden=false;closeLayer('pick');if(!keepEdit&&editing){editing=null}drawEditNote();$('q').focus()}
 const qv=()=>Math.max(0,parseInt($('qty').value,10)||0);
 $('minus').addEventListener('click',()=>{$('qty').value=Math.max(0,qv()-1)});
 $('plus').addEventListener('click',()=>{$('qty').value=qv()+1});
@@ -450,9 +459,9 @@ function refresh(){
   if(!sel){return}
   const zone=curZone(),wave=wv();
   const need=!user?'Log in first':!loc?'Choose the shop at the top':!zone?'No zone open – start a zone first':!year?'Choose the year':'';
-  b.disabled=!!need||!db||saving;b.textContent=need||(!db?'Saving not available':'Save as '+user.name);
+  b.disabled=!!need||!db||saving;b.textContent=need||(!db?'Saving not available':editing?'Save changes':'Save');
   const w=$('warn');const old0=year&&loc&&zone&&wave&&rows.get(idOf(year[1],loc,zone,wave.id)),old=old0||null;
-  if(old){w.hidden=false;w.textContent=`Already counted in ${zone}: ${old.qty} pcs by ${old.by||'someone'}. Saving will replace it.`}else w.hidden=true;
+  if(old&&!(editing&&old.key===editing.id)){w.hidden=false;w.textContent=`Already counted: ${old.qty} pcs. Saving replaces it.`}else w.hidden=true;
 }
 $('save').addEventListener('click',async()=>{
   const zone=curZone(),w=wv();
@@ -465,7 +474,7 @@ $('save').addEventListener('click',async()=>{
   const nk=idOf(d.vref,loc,zone,w.id);
   try{await db.doc('stock/'+nk).set(d);
     if(editing&&editing.id!==nk&&rows.has(editing.id)){try{await db.doc('stock/'+editing.id).delete()}catch(e){toast('Saved the new count, but could not remove the old one. Delete it in the list.',1);editing=null;drawEditNote();saving=false;refresh();return}}
-    {const iss=rowIssues(Object.assign({key:nk},d)).out;toast(iss.length?'Saved – please check: '+iss[0]:editing?`Fixed: now ${d.qty} × ${d.product} (${d.variant})`:`Saved: ${d.qty} × ${d.product} (${d.variant}) in ${zone}`,iss.length?1:0)}editing=null;drawEditNote();$('q').value='';search();back()}
+    {const iss=rowIssues(Object.assign({key:nk},d)).out;toast(iss.length?'Saved – please check: '+iss[0]:editing?`Fixed: now ${d.qty} × ${d.product} (${d.variant})`:`Saved: ${d.qty} × ${d.product} (${d.variant}) in ${zone}`,iss.length?1:0)}{const from=editing&&editing.from;editing=null;$('q').value='';search();back();if(from)openChk(from)}}
   catch(e){if(e.message==='bad session'){logout('Please enter your PIN again.')}else if(e.message==='not allowed')toast('You cannot save for this location.',1);else if(e.message==='zone closed'){toast('This zone is closed. Start a zone first.',1);pull()}else toast(e.message==='net'||!e.message?'Not saved. Check internet and try again.':'Not saved: '+e.message,1)}
   saving=false;refresh();
 });
@@ -491,12 +500,12 @@ async function brandCheck(v,all){
   if(near&&await ask('Did you mean '+near[1]+'?','You typed “'+v+'”. '+near[1]+' is already in the list.','Yes, '+near[1]))return near[1];
   return v;
 }
-function openAdd(){for(const k in W)delete W[k];wStep=0;STEPS=kind==='B'?BSTEPS:TSTEPS;W.size=$('q').value.trim().toUpperCase();W.size=(kind==='B'?bats():tyres()).some(i=>i.sz===W.size)?W.size:'';$('find').hidden=true;$('add').hidden=false;drawW();window.scrollTo(0,0)}
-function closeAdd(){$('add').hidden=true;$('find').hidden=false}
+function openAdd(){for(const k in W)delete W[k];wStep=0;STEPS=kind==='B'?BSTEPS:TSTEPS;W.size=$('q').value.trim().toUpperCase();W.size=(kind==='B'?bats():tyres()).some(i=>i.sz===W.size)?W.size:'';$('find').hidden=true;$('add').hidden=false;openLayer('add');drawW();window.scrollTo(0,0)}
+function closeAdd(){$('add').hidden=true;$('find').hidden=false;closeLayer('add');drawEditNote()}
 function go(n){wStep=Math.max(0,Math.min(STEPS.length-1,n));drawW();window.scrollTo(0,0)}
 function sum(){const p=(kind==='B'?[W.size,W.ah?W.ah+'Ah':'',W.brand,W.tech&&W.tech!=='Normal'?W.tech:'']:[W.size,W.lisr,W.brand,W.pattern]).filter(Boolean);return p.length?p.map(esc).join(' '):''}
 function drawW(){
-  const s=STEPS[wStep],b=$('wBody');$('wStep').textContent=`Step ${wStep+1} of ${STEPS.length}`;$('wBack').textContent=wStep?'\u2039 Back':'Cancel';
+  const s=STEPS[wStep],b=$('wBody');$('wStep').textContent=`Add ${kind==='B'?'battery':'tyre'} · step ${wStep+1} of ${STEPS.length}`;$('wBack').style.visibility=wStep?'visible':'hidden';
   $('wSum').innerHTML=sum();$('wSum').hidden=!sum();
   if(s==='bsize'){
     if(W.manual){
@@ -648,6 +657,7 @@ function useExisting(it){
   closeAdd();choose(use);year=v;for(const c of $('years').children)c.setAttribute('aria-pressed',use.vars[+c.dataset.i]===v);refresh();
 }
 $('addBtn').addEventListener('click',openAdd);
+$('wCancel').addEventListener('click',()=>closeAdd());
 $('wBack').addEventListener('click',()=>{if(!wStep){closeAdd();return}if(/check/.test(STEPS[wStep]))W.forceNew=false;go(wStep-1)});
 
 /* saved list */
@@ -669,21 +679,29 @@ $('done').addEventListener('click',async e=>{
 });
 
 // open a saved count again with its number filled in; saving replaces it
-function editRow(id){
+function editRow(id,fromChk){
   const r=rows.get(id);if(!r)return;
   if(r.zone!==curZone()){toast(r.zone+' is finished. Tap "Reopen to fix" on '+r.zone+' first.',1);return}
   let it=items.find(x=>x.ref===r.ref);
   if(!it)it={c:String(r.cat).startsWith('Battery')?'B':'T',name:r.product,ref:r.ref,brand:'',pattern:'',sz:'',ls:'',added:true,vars:[[r.variant,r.vref]],key:''};
   let v=it.vars.find(x=>x[1]===r.vref);if(!v){v=[r.variant,r.vref];it=Object.assign({},it,{vars:[...it.vars,v]})}
-  editing={id,r};drawEditNote();
+  editing={id,r,from:fromChk||''};
   choose(it);year=v;for(const c of $('years').children)c.setAttribute('aria-pressed',it.vars[+c.dataset.i]===v);
   $('qty').value=r.qty;refresh();
 }
+// the note shows only on the search screen while picking the right tyre for a count being fixed
 function drawEditNote(){
-  const n=$('editNote');if(!editing){n.hidden=true;return}
-  n.hidden=false;n.innerHTML=`<b>Fixing: ${esc(editing.r.qty)} × ${esc(editing.r.product)} (${esc(editing.r.variant)})</b>Change the number or year, or tap the Change button to pick the right tyre. When you save, the old count is replaced.<br><button id="editCancel">Cancel – keep it as it was</button>`;
-  $('editCancel').onclick=()=>{editing=null;drawEditNote();$('q').value='';search();back()};
+  const n=$('editNote');if(!editing||!$('pick').hidden){n.hidden=true;return}
+  n.hidden=false;n.innerHTML=`<b>Pick the right tyre</b>for ${esc(editing.r.qty)} × ${esc(editing.r.product)}<button id="editCancel">Cancel fixing</button>`;
+  $('editCancel').onclick=cancelEdit;
 }
+function editMode(){
+  const e=!!editing;
+  $('pTitle').textContent=e?'Fix this count':'Count this tyre';$('change').textContent=e?'\u2039 Cancel':'\u2039 Back';
+  $('pWas').hidden=!e;if(e)$('pWas').textContent=`Saved before: ${editing.r.qty} pcs · ${editing.r.variant}`+(sel&&sel.ref!==editing.r.ref?` · ${editing.r.product}`:'');
+  $('pSwap').hidden=!e;$('pCancel').hidden=!e;
+}
+function cancelEdit(){const from=editing&&editing.from;editing=null;drawEditNote();$('q').value='';search();back();if(from)openChk(from)}
 
 renderDone();
 
@@ -722,10 +740,10 @@ function openShop(change){
   $('shopNote').textContent=change?(user.role==='Manager'?'You are managing '+loc+'.':'You are counting at '+loc+'. Everything you save next goes to the shop you choose.'):'Hi '+user.name+'. '+(user.role==='Manager'?'Choose the shop to manage.':'Choose the shop you are standing in.');
   $('shopList').innerHTML=L.map(l=>{const cur=change&&l===loc,z=ZONES[l]||[];
     return `<button data-l="${esc(l)}"${cur?' disabled':''}>${cur?'<span class="here">Now</span>':''}${shopArt()}<span class="sn">${esc(l)}</span><span class="sz">${z.length>1?z.length+' zones':esc(z[0]||'')}</span></button>`}).join('');
-  $('shopCancel').hidden=!change;$('shopBox').hidden=false;
+  $('shopCancel').hidden=!change;$('shopBox').hidden=false;if(change)openLayer('shop');
 }
-$('shopList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const was=loc;if(sel)back();setLoc(b.dataset.l);$('shopBox').hidden=true;if(was)toast('Now counting at '+b.dataset.l)});
-$('shopCancel').addEventListener('click',()=>{$('shopBox').hidden=true});
+$('shopList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const was=loc;if(sel)back();setLoc(b.dataset.l);$('shopBox').hidden=true;closeLayer('shop');if(was)toast('Now counting at '+b.dataset.l)});
+$('shopCancel').addEventListener('click',()=>{$('shopBox').hidden=true;closeLayer('shop')});
 $('shopChange').addEventListener('click',()=>openShop(true));
 let buf='';
 function dots(){[...$('dots').children].forEach((d,i)=>d.classList.toggle('on',i<buf.length))}
@@ -815,8 +833,9 @@ function zoneChecks(z){
   return [...rows.values()].filter(r=>r.loc===loc&&r.zone===z&&(!r.wave||r.wave===w.id)).map(r=>({r,...rowIssues(r)})).filter(x=>x.out.length);
 }
 function openCount(z){return zoneChecks(z).filter(x=>!checks[sigOf(x.r)]).length}
-function openChk(z){chkZone=z;$('chk').hidden=false;$('chk').scrollTo(0,0);drawChk()}
-$('chkX').addEventListener('click',()=>{$('chk').hidden=true});
+function closeChk(){$('chk').hidden=true;closeLayer('chk')}
+function openChk(z){chkZone=z;$('chk').hidden=false;openLayer('chk');$('chk').scrollTo(0,0);drawChk()}
+$('chkX').addEventListener('click',closeChk);
 function drawChk(){
   const z=chkZone,list=zoneChecks(z),mgr=user&&user.role==='Manager';
   const open=list.filter(x=>!checks[sigOf(x.r)]),okd=list.filter(x=>checks[sigOf(x.r)]);
@@ -841,7 +860,7 @@ $('chkBody').addEventListener('click',async e=>{
     if(!await ask('Reopen '+r.zone+' to fix it?','Nobody takes stock from '+r.zone+' while it is open. Tap Zone finished again when done.','Reopen and fix'))return;
     await act('reopenZone',r.zone,'');if(curZone()!==r.zone)return;
   }
-  $('chk').hidden=true;editRow(k);
+  closeChk();editRow(k,r.zone);
   if(b.dataset.use){const it=items.find(i=>i.ref===b.dataset.use);if(it){choose(it);const v=it.vars.find(v=>v[0]===r.variant)||(it.vars.length===1?it.vars[0]:null);year=v;for(const c of $('years').children)c.setAttribute('aria-pressed',it.vars[+c.dataset.i]===v);refresh()}}
   window.scrollTo(0,0);
 });
@@ -850,11 +869,28 @@ $('chkBody').addEventListener('click',async e=>{
 let R=null,mode='report';const rf={kind:'all',zone:'',q:'',sort:'zone',max:150};
 let fromDash=false;
 async function openReport(wave,zone,viaDash){
-  fromDash=!!viaDash;mode='report';$('rep').hidden=false;$('repWave').hidden=false;$('repTitle').textContent='Report';$('repBody').innerHTML='<p class="rs" style="margin-top:20px">Loading report…</p>';$('rep').scrollTo(0,0);
+  fromDash=!!viaDash;mode='report';$('rep').hidden=false;openLayer('rep');$('repWave').hidden=false;$('repTitle').textContent='Report';$('repBody').innerHTML='<p class="rs" style="margin-top:20px">Loading report…</p>';$('rep').scrollTo(0,0);
   try{R=await call('report',{loc,wave});rf.kind='all';rf.zone=zone||'';rf.q='';rf.max=150;drawReport()}
   catch(e){$('repBody').innerHTML='<p class="rs" style="margin-top:20px">Could not load the report. '+esc(e.message==='net'?'Check internet.':e.message)+'</p>'}
 }
-$('repX').addEventListener('click',()=>{if(fromDash&&D){fromDash=false;drawDash()}else $('rep').hidden=true});
+function repBack(){if(fromDash&&D){fromDash=false;drawDash();return false}$('rep').hidden=true;return true}
+$('repX').addEventListener('click',()=>{if(repBack())closeLayer('rep')});
+// phone back gesture: one spare history entry while a screen is open; it never navigates away from the app
+let guard=false;
+function setGuard(){if(!guard&&layers.length){try{history.pushState({g:1},'');guard=true}catch(e){}}}
+function openLayer(n){if(layers[layers.length-1]!==n)layers.push(n);setGuard()}
+function closeLayer(n){const i=layers.lastIndexOf(n);if(i>=0)layers.splice(i,1)}
+addEventListener('popstate',()=>{
+  guard=false;
+  if(!$('ask').hidden){$('askNo').click();setGuard();return}
+  const n=layers.pop();if(!n)return;
+  if(n==='chk')$('chk').hidden=true;
+  else if(n==='rep'){if(!repBack())openLayer('rep')}
+  else if(n==='add'){if(wStep){go(wStep-1);openLayer('add')}else{$('add').hidden=true;$('find').hidden=false}}
+  else if(n==='pick'){if(editing){const from=editing.from;editing=null;sel=null;year=null;$('pick').hidden=true;$('find').hidden=false;drawEditNote();if(from)openChk(from)}else{sel=null;year=null;$('pick').hidden=true;$('find').hidden=false}}
+  else if(n==='shop')$('shopBox').hidden=true;
+  setGuard();
+});
 $('repWave').addEventListener('change',()=>openReport($('repWave').value));
 function repItems(){
   const q=norm(rf.q);
@@ -906,7 +942,7 @@ let repT;$('repBody').addEventListener('input',e=>{if(e.target.id!=='repQ')retur
 /* dashboard (managers): every wave and the stock in each zone */
 let D=null,dsort='zone';
 async function openDash(){
-  fromDash=false;$('rep').hidden=false;$('repWave').hidden=true;$('repTitle').textContent='Dashboard';$('repBody').innerHTML='<p class="rs" style="margin-top:20px">Loading dashboard…</p>';$('rep').scrollTo(0,0);
+  fromDash=false;$('rep').hidden=false;openLayer('rep');$('repWave').hidden=true;$('repTitle').textContent='Dashboard';$('repBody').innerHTML='<p class="rs" style="margin-top:20px">Loading dashboard…</p>';$('rep').scrollTo(0,0);
   mode='dash';
   try{D=await call('dashboard',{loc});drawDash()}
   catch(e){$('repBody').innerHTML='<p class="rs" style="margin-top:20px">Could not load the dashboard. '+esc(e.message==='net'?'Check internet.':e.message)+'</p>'}
@@ -1007,7 +1043,7 @@ $('keys').addEventListener('click',e=>{
   dots();$('pinErr').textContent='';if(buf.length===4){const v=buf;buf='';setTimeout(()=>{dots();login(v)},150)}
 });
 addEventListener('keydown',e=>{if($('pinBox').hidden)return;const k=/^\d$/.test(e.key)?e.key:e.key==='Backspace'?'b':null;if(k)$('keys').querySelector(`[data-k="${k}"]`).click()});
-function logout(msg){$('rep').hidden=true;editing=null;drawEditNote();if(tok&&!msg)call('logout').catch(()=>{});tok='';exp=0;['mt_tok','mt_exp','mt_user','mt_rows','mt_waves'].forEach(k=>ls.set(k,''));user=null;waves={};reports={};db=null;rows=new Map();$('hello').textContent='';$('ubar').hidden=true;$('shopBox').hidden=true;$('shopChange').hidden=true;setLoc('');back();renderDone();askPin(msg)}
+function logout(msg){$('rep').hidden=true;$('chk').hidden=true;layers=[];editing=null;drawEditNote();if(tok&&!msg)call('logout').catch(()=>{});tok='';exp=0;['mt_tok','mt_exp','mt_user','mt_rows','mt_waves'].forEach(k=>ls.set(k,''));user=null;waves={};reports={};db=null;rows=new Map();$('hello').textContent='';$('ubar').hidden=true;$('shopBox').hidden=true;$('shopChange').hidden=true;setLoc('');back();renderDone();askPin(msg)}
 $('logout').addEventListener('click',()=>logout());
 if(!API){offline('This app is not connected to the Google Sheet yet.');$('pinErr').textContent='App not connected yet.'}
 else if(tok&&exp>Date.now()&&jget('mt_user')){onLogin(jget('mt_user'),jget('mt_rows')||[],false,jget('mt_waves')||{})}else{if(tok)logout('New day – enter your PIN.');else askPin()}
