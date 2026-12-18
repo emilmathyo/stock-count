@@ -34,9 +34,9 @@ header{background:#000;color:#fff;padding:18px 14px 16px;color-scheme:dark}
 .brand{text-align:center;margin-bottom:14px}
 header .in{max-width:640px;margin:0 auto}
 header h1{margin:8px 0 0;font-size:15px;line-height:1.1;font-weight:500;color:#bdbdbd;font-family:Inter,sans-serif}
-.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;background:#262626;padding:5px;border-radius:16px}
-.seg button{background:transparent;color:#fff;font-weight:700;font-size:17px}
-.seg button[aria-pressed=true]{background:#fff;color:#000}
+.shop{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;background:#1c1c1c;border-radius:16px;padding:10px 14px}
+.shop .lbl{width:100%;font-size:13px;color:#bdbdbd}
+.shop b{flex:1;font:700 26px/1.1 "Space Grotesk",sans-serif}
 header :focus-visible{outline-color:#fff}
 .ubar{position:sticky;top:0;z-index:10;background:#000;color:#fff;display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #333;color-scheme:dark}
 .ubar .av{flex:none;width:44px;height:44px;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center;font:700 20px "Space Grotesk",sans-serif}
@@ -48,7 +48,7 @@ header :focus-visible{outline-color:#fff}
 <div class="ubar" id="ubar" hidden><span class="av" id="av" aria-hidden="true"></span><span class="nm"><small>Logged in as</small><b id="hello"></b></span><button id="logout" class="lo">Log out</button></div>
 <header><div class="in">
   <div class="brand"><img class="logo" src="logo.png" alt="mathyo tyres"><h1>Stock count</h1></div>
-  <div class="seg" id="locs" role="group" aria-label="Where are you counting?"></div>
+  <div class="shop"><span class="lbl">Counting at</span><b id="shopName">–</b><button id="shopChange" class="lo" hidden>Change shop</button></div>
 </div></header>
 
 <style>
@@ -61,8 +61,14 @@ header :focus-visible{outline-color:#fff}
 .tag{display:inline-block;background:var(--mist);color:var(--gd);font-weight:700;font-size:13px;border-radius:8px;padding:1px 8px;margin-inline-start:6px}
 </style>
 <main>
+<style>
+#kind{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin-top:16px;border:3px solid var(--ink);border-radius:16px;overflow:hidden}
+#kind button{border-radius:0;background:var(--bg);color:var(--ink);font:700 20px "Space Grotesk",sans-serif;min-height:58px}
+#kind button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<div id="kind" role="group" aria-label="What are you counting?"><button data-k="T" aria-pressed="true">Tyres</button><button data-k="B" aria-pressed="false">Batteries</button></div>
 <section id="find">
-  <div class="step">1 · Find the tyre or battery</div>
+  <div class="step" id="findStep">1 · Find the tyre</div>
   <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Size or brand, e.g. 205 55 16 michelin" aria-label="Search products">
   <div id="status">Loading product list…</div>
   <ul id="results"></ul>
@@ -168,6 +174,16 @@ header :focus-visible{outline-color:#fff}
 <div id="pinBox"><div class="in"><img class="logo" src="logo.png" alt="mathyo tyres"><h2>Enter your PIN</h2>
 <div class="dots" id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p id="pinErr" role="status"></p>
 <div class="keys" id="keys"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button class="sm" data-k="c">Clear</button><button data-k="0">0</button><button class="sm" data-k="b" aria-label="Delete">&larr;</button></div></div></div>
+<style>
+#shopBox{position:fixed;inset:0;background:#000;color:#fff;z-index:19;display:grid;place-items:center;padding:24px;color-scheme:dark;overflow:auto}
+#shopBox .in{width:100%;max-width:360px;text-align:center}
+#shopBox h2{font-size:24px;margin:22px 0 8px;font-family:"Space Grotesk",sans-serif}
+#shopNote{color:#bdbdbd;margin:0 0 18px;min-height:1.2em}
+#shopList{display:grid;gap:12px}
+#shopList button{background:#fff;color:#000;font:700 24px "Space Grotesk",sans-serif;min-height:76px;border-radius:18px}
+#shopCancel{margin-top:18px;background:none;color:#fff;text-decoration:underline;font-weight:700}
+</style>
+<div id="shopBox" hidden><div class="in"><img class="logo" src="logo.png" alt="mathyo tyres"><h2 id="shopQ">Where are you counting now?</h2><p id="shopNote"></p><div id="shopList"></div><button id="shopCancel" hidden>Cancel – stay here</button></div></div>
 <div id="toast" role="status" hidden></div>
 
 <script src="config.js?v=4"></script>
@@ -187,9 +203,19 @@ $('zones').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 let items=[],sel=null,year=null,loc='',user=null,db=null,rows=new Map(),showAll=false,saving=false;
 
 /* location + name */
-function setLoc(l){loc=l;ls.set('mt_loc',l);drawZ();for(const b of $('locs').children)b.setAttribute('aria-pressed',b.dataset.l===l);$('listTitle').textContent=l?'Counted at '+l:'Counted here';renderDone();refresh()}
-$('locs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setLoc(b.dataset.l)});
-setLoc(loc);
+let kind=ls.get('mt_kind')==='B'?'B':'T';
+const kindName=()=>kind==='T'?'Tyres':'Batteries';
+function title(){$('listTitle').textContent=kindName()+(loc?' counted at '+loc:' counted')}
+function setLoc(l){loc=l;drawZ();$('shopName').textContent=l||'–';title();renderDone();refresh()}
+function setKind(k){
+  kind=k;ls.set('mt_kind',k);for(const b of $('kind').children)b.setAttribute('aria-pressed',b.dataset.k===k);
+  $('findStep').textContent=k==='T'?'1 · Find the tyre':'1 · Find the battery';
+  $('q').placeholder=k==='T'?'Size or brand, e.g. 205 55 16 michelin':'Size code or brand, e.g. 48D26';
+  $('addBtn').hidden=k!=='T';if(sel)back();$('q').value='';search();title();renderDone();
+}
+$('kind').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.k!==kind)setKind(b.dataset.k)});
+setLoc('');
+setKind(kind);
 
 /* products */
 fetch('products.json').then(async r=>{
@@ -197,18 +223,17 @@ fetch('products.json').then(async r=>{
   for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('status').textContent='Loading product list… '+Math.round(got/1024)+' KB'}
   const txt=new TextDecoder().decode(await new Blob(parts).arrayBuffer());
   items=JSON.parse(txt).map(([c,name,ref,brand,size,vars,pattern])=>({c,name,ref,brand,vars,pattern:pattern||'',sz:name.split(' ')[0],ls:name.split(' ')[1]||'',key:norm(name)+' '+norm(size)+' '+norm(ref)+' '+name.toLowerCase()}));
-  $('status').textContent=items.length.toLocaleString()+' products ready. Type a size or brand.';
-  if($('q').value)search();
+  search();
 }).catch(()=>{$('status').textContent='Could not load the product list. Pull down to reload the page.'});
 
 function search(){
   const toks=$('q').value.toLowerCase().split(/\s+/).map(norm).filter(Boolean);
   const ul=$('results');
-  if(!toks.length){ul.innerHTML='';if(items.length)$('status').textContent=items.length.toLocaleString()+' products ready. Type a size or brand.';return}
+  if(!toks.length){ul.innerHTML='';if(items.length)$('status').textContent=items.filter(i=>i.c===kind).length.toLocaleString()+' '+kindName().toLowerCase()+' in the list. Type a size or brand.';return}
   const hit=[];let n=0;
-  for(const it of items){if(toks.every(t=>it.key.includes(t))){n++;if(hit.length<40)hit.push(it)}}
-  $('status').textContent=n?(n>40?n+' found. Showing 40 – type more to narrow down.':n+' found. Tap one.'):'Nothing found. Check the size, or tap “Tyre not in the list? Add it” below.';
-  ul.innerHTML=hit.map(it=>`<li><button data-r="${esc(it.ref)}"><b>${esc(it.name)}${it.c==='B'?'<span class="tag">Battery</span>':''}</b><small>${esc(it.ref)} · ${it.vars.map(v=>esc(v[0])).join(', ')}</small></button></li>`).join('');
+  for(const it of items){if(it.c===kind&&toks.every(t=>it.key.includes(t))){n++;if(hit.length<40)hit.push(it)}}
+  $('status').textContent=n?(n>40?n+' found. Showing 40 – type more to narrow down.':n+' found. Tap one.'):(kind==='T'?'Nothing found. Check the size, or tap “Tyre not in the list? Add it” below.':'Nothing found. Check the size code or the brand.');
+  ul.innerHTML=hit.map(it=>`<li><button data-r="${esc(it.ref)}"><b>${esc(it.name)}</b><small>${esc(it.ref)} · ${it.vars.map(v=>esc(v[0])).join(', ')}</small></button></li>`).join('');
 }
 $('q').addEventListener('input',search);
 $('results').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const it=items.find(x=>x.ref===b.dataset.r);if(it)choose(it)});
@@ -232,7 +257,7 @@ const idOf=(vref,l,z)=>(vref+'__'+l+'__'+z).replace(/[^A-Za-z0-9_-]/g,'_');
 function refresh(){
   const b=$('save');
   if(!sel){return}
-  const need=!user?'Log in first':!loc?'Choose the location at the top':!year?'Choose the year':!zone?'Choose the zone':'';
+  const need=!user?'Log in first':!loc?'Choose the shop at the top':!year?'Choose the year':!zone?'Choose the zone':'';
   b.disabled=!!need||!db||saving;b.textContent=need||(!db?'Saving not available':'Save as '+user.name);
   const w=$('warn');const old=year&&loc&&zone&&rows.get(idOf(year[1],loc,zone));
   if(old){w.hidden=false;w.textContent=`Already counted in ${zone}: ${old.qty} pcs by ${old.by||'someone'}. Saving will replace it.`}else w.hidden=true;
@@ -349,7 +374,7 @@ $('wBack').addEventListener('click',()=>{if(!wStep){closeAdd();return}if(STEPS[w
 
 /* saved list */
 function renderDone(){
-  const all=[...rows.entries()].filter(([,r])=>!loc||r.loc===loc).sort((a,b)=>String(b[1].at).localeCompare(String(a[1].at)));
+  const all=[...rows.entries()].filter(([,r])=>(!loc||r.loc===loc)&&String(r.cat||'').startsWith(kind==='T'?'Tyre':'Battery')).sort((a,b)=>String(b[1].at).localeCompare(String(a[1].at)));
   const pcs=all.reduce((s,[,r])=>s+(+r.qty||0),0);
   $('sum').textContent=all.length?`${all.length} items · ${pcs} pcs`:'';
   const list=showAll?all:all.slice(0,30);$('more').hidden=all.length<=30||showAll;
@@ -389,10 +414,20 @@ async function pull(){
 }
 function drawLocs(){
   const L=(user?user.locations:[]).filter(l=>ZONES[l]);
-  $('locs').innerHTML=L.map(l=>`<button data-l="${esc(l)}" aria-pressed="false">${esc(l)}</button>`).join('');
-  $('locs').style.gridTemplateColumns=`repeat(${Math.max(L.length,1)},minmax(0,1fr))`;
-  const saved=ls.get('mt_loc');setLoc(L.includes(saved)?saved:(L.length===1?L[0]:''));
+  $('shopChange').hidden=L.length<2;
+  if(L.length===1){if(loc!==L[0])setLoc(L[0])}
+  else if(!L.includes(loc)){setLoc('');openShop(false)}
 }
+function openShop(change){
+  const L=(user?user.locations:[]).filter(l=>ZONES[l]);
+  $('shopQ').textContent=change?'Change shop?':'Where are you counting now?';
+  $('shopNote').textContent=change?'You are counting at '+loc+'. Everything you save next goes to the shop you choose.':'Hi '+user.name+'. Choose the shop you are standing in.';
+  $('shopList').innerHTML=L.filter(l=>!change||l!==loc).map(l=>`<button data-l="${esc(l)}">${esc(l)}</button>`).join('');
+  $('shopCancel').hidden=!change;$('shopBox').hidden=false;
+}
+$('shopList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const was=loc;if(sel)back();setLoc(b.dataset.l);$('shopBox').hidden=true;if(was)toast('Now counting at '+b.dataset.l)});
+$('shopCancel').addEventListener('click',()=>{$('shopBox').hidden=true});
+$('shopChange').addEventListener('click',()=>openShop(true));
 let buf='';
 function dots(){[...$('dots').children].forEach((d,i)=>d.classList.toggle('on',i<buf.length))}
 function askPin(msg){buf='';dots();$('pinErr').textContent=msg||'';$('pinBox').hidden=false}
@@ -408,7 +443,7 @@ $('keys').addEventListener('click',e=>{
   dots();$('pinErr').textContent='';if(buf.length===4){const v=buf;buf='';setTimeout(()=>{dots();login(v)},150)}
 });
 addEventListener('keydown',e=>{if($('pinBox').hidden)return;const k=/^\d$/.test(e.key)?e.key:e.key==='Backspace'?'b':null;if(k)$('keys').querySelector(`[data-k="${k}"]`).click()});
-function logout(msg){pin='';user=null;db=null;ls.set('mt_pin','');rows=new Map();$('hello').textContent='';$('ubar').hidden=true;$('locs').innerHTML='';loc='';back();renderDone();askPin(msg)}
+function logout(msg){pin='';user=null;db=null;ls.set('mt_pin','');rows=new Map();$('hello').textContent='';$('ubar').hidden=true;$('shopBox').hidden=true;$('shopChange').hidden=true;setLoc('');back();renderDone();askPin(msg)}
 $('logout').addEventListener('click',()=>logout());
 if(!API){offline('This app is not connected to the Google Sheet yet.');$('pinErr').textContent='App not connected yet.'}
 else if(pin){login(pin,true)}else askPin();
