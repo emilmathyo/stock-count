@@ -26,50 +26,55 @@ button{cursor:pointer;border:0;border-radius:14px;min-height:52px}
 input{font-size:18px;border:2px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--bg);width:100%;min-height:54px}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 main{max-width:640px;margin:0 auto;padding:0 14px 120px}
+body.searching main{padding-bottom:75vh}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <style>
-header{background:#000;color:#fff;padding:18px 14px 16px;color-scheme:dark}
-.brand{text-align:center;margin-bottom:14px}
-header .in{max-width:640px;margin:0 auto}
-header h1{margin:8px 0 0;font-size:15px;line-height:1.1;font-weight:500;color:#bdbdbd;font-family:Inter,sans-serif}
-.shop{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;background:#1c1c1c;border-radius:16px;padding:10px 14px}
-.shop .lbl{width:100%;font-size:13px;color:#bdbdbd}
-.shop b{flex:1;font:700 26px/1.1 "Space Grotesk",sans-serif}
+header{background:#000;color:#fff;padding:8px 12px 10px;color-scheme:dark}
+.brand{flex:none}
+header .logo{height:30px;margin:0}
+header .in{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:12px}
+header h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.shop{flex:1;display:flex;align-items:center;gap:8px;background:#1c1c1c;border-radius:12px;padding:6px 8px 6px 12px;min-height:46px}
+.shop .lbl{font-size:11px;color:#bdbdbd;line-height:1.1}
+.shop b{flex:1;font:700 19px/1.1 "Space Grotesk",sans-serif}
+.shop .lo{min-height:34px;padding:0 10px;font-size:13px;border-width:1.5px}
 header :focus-visible{outline-color:#fff}
-.ubar{position:sticky;top:0;z-index:10;background:#000;color:#fff;display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #333;color-scheme:dark}
-.ubar .av{flex:none;width:44px;height:44px;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center;font:700 20px "Space Grotesk",sans-serif}
+.ubar{position:sticky;top:0;z-index:10;background:#000;color:#fff;display:flex;align-items:center;gap:10px;padding:6px 12px;border-bottom:1px solid #333;color-scheme:dark}
+.ubar .av{flex:none;width:32px;height:32px;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center;font:700 15px "Space Grotesk",sans-serif}
 .ubar .nm{flex:1;line-height:1.15}
-.ubar small{display:block;color:#bdbdbd;font-size:13px}
-.ubar b{font:700 21px "Space Grotesk",sans-serif}
+.ubar small{display:block;color:#bdbdbd;font-size:11px}
+.ubar b{font:700 17px "Space Grotesk",sans-serif}
+.ubar .lo{min-height:34px;padding:0 12px;font-size:13px;border-width:1.5px}
 .lo{background:none;color:#fff;border:2px solid #fff;min-height:40px;padding:0 14px;font-weight:700;font-size:15px}
 </style>
 <div class="ubar" id="ubar" hidden><span class="av" id="av" aria-hidden="true"></span><span class="nm"><small>Logged in as</small><b id="hello"></b></span><button id="logout" class="lo">Log out</button></div>
 <header><div class="in">
   <div class="brand"><img class="logo" src="logo.png" alt="mathyo tyres"><h1>Stock count</h1></div>
-  <div class="shop"><span class="lbl">Counting at</span><b id="shopName">–</b><button id="shopChange" class="lo" hidden>Change shop</button></div>
+  <div class="shop"><span class="lbl">Shop</span><b id="shopName">–</b><button id="shopChange" class="lo" hidden>Change shop</button></div>
 </div></header>
 
 <style>
-.step{font-weight:700;font-size:14px;color:var(--mute);margin:22px 0 8px}
+.step{font-weight:700;font-size:13px;color:var(--mute);margin:16px 0 6px}
+#findStep{display:none}
 #status{color:var(--mute);font-size:15px;margin:8px 2px 0}
-#results{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
-#results button{width:100%;text-align:start;background:var(--card);padding:12px 14px;display:grid;gap:2px}
-#results b{font-size:17px}
-#results small{color:var(--mute);font-size:14px}
+#results{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+#results button{width:100%;text-align:start;background:var(--card);padding:9px 12px;display:grid;gap:1px;min-height:0;border-radius:12px}
+#results b{font-size:15px;line-height:1.25}
+#results small{color:var(--mute);font-size:12px}
 .tag{display:inline-block;background:var(--mist);color:var(--gd);font-weight:700;font-size:13px;border-radius:8px;padding:1px 8px;margin-inline-start:6px}
 </style>
 <main>
 <style>
-#kind{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin-top:16px;border:3px solid var(--ink);border-radius:16px;overflow:hidden}
-#kind button{border-radius:0;background:var(--bg);color:var(--ink);font:700 20px "Space Grotesk",sans-serif;min-height:58px}
+#kind{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin-top:10px;border:2px solid var(--ink);border-radius:12px;overflow:hidden}
+#kind button{border-radius:0;background:var(--bg);color:var(--ink);font:700 16px "Space Grotesk",sans-serif;min-height:42px}
 #kind button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 </style>
 <style>
-#wave{margin-top:16px}
+#wave{margin-top:10px}
 .wcard{border:3px solid var(--ink);border-radius:18px;padding:14px}
 .wcard h2{font:700 21px/1.2 "Space Grotesk",sans-serif;margin:0 0 4px}
 .wcard .sub{color:var(--mute);font-size:14px;margin:0 0 12px}
@@ -222,7 +227,7 @@ header :focus-visible{outline-color:#fff}
 <div id="ask" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT"></h3><p id="askP"></p><button id="askOk"></button><button id="askNo">Cancel</button></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=12"></script>
+<script src="config.js?v=13"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -301,6 +306,11 @@ function search(){
   ul.innerHTML=hit.map(it=>`<li><button data-r="${esc(it.ref)}"><b>${esc(it.name)}</b><small>${esc(it.ref)} · ${it.vars.map(v=>esc(v[0])).join(', ')}</small></button></li>`).join('');
 }
 $('q').addEventListener('input',search);
+function lift(){const bar=$('ubar').hidden?0:$('ubar').offsetHeight;const y=$('q').getBoundingClientRect().top+scrollY-bar-8;if(Math.abs(scrollY-y)>4)window.scrollTo({top:y,behavior:'smooth'})}
+$('q').addEventListener('focus',()=>{document.body.classList.add('searching');lift();setTimeout(lift,350)});
+$('q').addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==$('q'))document.body.classList.remove('searching')},300));
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>{if(document.activeElement===$('q'))lift()});
+
 $('results').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const it=items.find(x=>x.ref===b.dataset.r);if(it)choose(it)});
 
 function choose(it){
@@ -632,7 +642,7 @@ $('wave').addEventListener('click',async e=>{
   if(a==='closeWave'){const left=(ZONES[loc]||[]).filter(zn=>!w.zones.some(x=>x.zone===zn&&x.status==='Finished'));
     if(await ask('Close count wave '+w.id+'?',(left.length?'Not counted: '+left.join(', ')+'.\n\n':'All zones are counted.\n\n')+'The report is saved in the Google Sheet and emailed to you. The next count starts from zero.','Close count wave'))act(a,'','Count wave closed – report is in the sheet')}
 });
-function onLogin(u,list,fresh,wvs){user=u;waves=wvs||{};document.querySelector('.shop .lbl').textContent=u.role==='Manager'?'Managing':'Counting at';$('pinBox').hidden=true;$('hello').textContent=u.name;$('av').textContent=u.name.trim().charAt(0).toUpperCase();$('ubar').hidden=false;keep(list);db=adapter;drawLocs();renderDone();refresh();if(!fresh)pull()}
+function onLogin(u,list,fresh,wvs){user=u;waves=wvs||{};document.querySelector('.shop .lbl').textContent=u.role==='Manager'?'Managing':'Shop';$('pinBox').hidden=true;$('hello').textContent=u.name;$('av').textContent=u.name.trim().charAt(0).toUpperCase();$('ubar').hidden=false;keep(list);db=adapter;drawLocs();renderDone();refresh();if(!fresh)pull()}
 async function login(v){
   $('pinErr').textContent='Checking…';
   try{const j=await call('login',{pin:v});tok=j.token;exp=j.exp;ls.set('mt_tok',tok);ls.set('mt_exp',String(exp));ls.set('mt_user',JSON.stringify(j.user));ls.set('mt_waves',JSON.stringify(j.waves||{}));onLogin(j.user,j.rows,true,j.waves)}
