@@ -53,7 +53,7 @@ This leaves the main website alone. It can take up to an hour to start working.
 
 ## Count waves (monthly stock check)
 - A **Manager** (Users tab, column E) does not count. Geema is the Manager: she starts and closes count waves, follows each zone live, can reopen a finished zone, and can mark a zone finished if the team forgot.
-- When a wave is closed, the report is emailed to every Manager of that shop who has an address in Users column F (zone summary in the mail, every counted item as a CSV file).
+- When a wave is closed, the report is emailed to every address in Users column F whose Locations include that shop or are empty (zone summary in the mail, every counted item as a CSV file). A row with just a name and an email, and no PIN, only receives reports and can never log in.
 - With no wave open at a shop, nobody can count there.
 - Zones are counted one at a time, in any order: **Start** a zone, count it, tap **finished**. A finished zone is locked.
 - While a zone is being counted, nothing is taken from it. A tyre that must be sold from it is billed in Odoo first, then the shelf is counted.

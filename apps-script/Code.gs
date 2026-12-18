@@ -6,7 +6,8 @@
  * Users tab:  A Name | B PIN (4 digits) | C Locations (Al Quoz, DIP) | D Active (Yes/No) | E Role (Manager/Counter) | F Email
  *
  * Managers do not count: they start and close waves, follow progress, and can finish or reopen a zone.
- * When a wave is closed, the report is emailed (with a CSV file) to every Manager of that shop who has an Email.
+ * When a wave is closed, the report is emailed (with a CSV file) to every email in Users column F whose Locations
+ * include that shop or are empty. A row with only a name and an email (no PIN) just receives reports and cannot log in.
  *
  * Count waves:
  *  - A Manager starts a wave for a shop. With no open wave, nobody can count in that shop.
@@ -291,7 +292,7 @@ function writeReport(ss, sh, wave, loc, closedBy) {
 
 // Emails the closed wave's report to the shop's Managers: zone summary in the mail, every counted item as a CSV file.
 function mailReport(ss, report, loc) {
-  const to = users(ss).filter(u => u.role === 'Manager' && u.email && u.locations.indexOf(loc) >= 0).map(u => u.email);
+  const to = recipients(ss, loc);
   if (!to.length) return [];
   try {
     const L = report.lines, h = report.head;
@@ -317,6 +318,22 @@ function mailReport(ss, report, loc) {
   }
 }
 
+// Who gets a shop's report: every row in Users with an email (column F) that is not set to Active = No,
+// and whose Locations include the shop or are left empty (empty = all shops). A row may hold several emails, comma separated.
+function recipients(ss, loc) {
+  const sh = ss.getSheetByName(USERS_TAB);
+  const last = sh.getLastRow();
+  if (last < 2) return [];
+  const out = [];
+  sh.getRange(2, 1, last - 1, 6).getValues().forEach(r => {
+    if (String(r[3]).trim().toLowerCase() === 'no') return;
+    const locs = String(r[2]).split(',').map(x => x.trim()).filter(Boolean);
+    if (locs.length && locs.indexOf(loc) < 0) return;
+    String(r[5]).split(/[,;\s]+/).map(x => x.trim()).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).forEach(x => { if (out.indexOf(x) < 0) out.push(x); });
+  });
+  return out;
+}
+
 function users(ss) {
   const cache = CacheService.getScriptCache();
   const hit = cache.get('users');
@@ -325,6 +342,7 @@ function users(ss) {
   const last = sh.getLastRow();
   const list = last < 2 ? [] : sh.getRange(2, 1, last - 1, 6).getValues()
     .filter(r => String(r[0]).trim() && String(r[3]).trim().toLowerCase() !== 'no')
+    .filter(r => /^\d{3,4}$/.test(String(r[1]).trim())) // a row without a real PIN can never log in
     .map(r => ({
       name: String(r[0]).trim(),
       pin: String(r[1]).trim().padStart(4, '0'),
