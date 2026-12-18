@@ -66,6 +66,30 @@ header :focus-visible{outline-color:#fff}
 #kind button{border-radius:0;background:var(--bg);color:var(--ink);font:700 20px "Space Grotesk",sans-serif;min-height:58px}
 #kind button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 </style>
+<style>
+#wave{margin-top:16px}
+.wcard{border:3px solid var(--ink);border-radius:18px;padding:14px}
+.wcard h2{font:700 21px/1.2 "Space Grotesk",sans-serif;margin:0 0 4px}
+.wcard .sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+.zrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.zrow b{font-size:17px}.zrow small{display:block;color:var(--mute);font-size:13px}
+.zrow .st{font-weight:700;font-size:13px;border:2px solid var(--ink);border-radius:8px;padding:1px 8px;margin-inline-start:6px}
+.zrow .st.done{background:var(--ink);color:var(--bg)}
+.zbtn{background:var(--ink);color:var(--bg);font-weight:700;font-size:16px;padding:0 16px;min-height:48px}
+.zlink{background:none;color:var(--ink);text-decoration:underline;font-weight:700;font-size:14px;min-height:44px;padding:0 6px}
+.now{background:var(--ink);color:var(--bg);border-radius:14px;padding:14px;margin-bottom:12px}
+.now b{display:block;font:700 26px/1.1 "Space Grotesk",sans-serif;margin:2px 0 10px}
+.now button{width:100%;background:var(--bg);color:var(--ink);font-weight:700;font-size:18px;min-height:56px}
+.wide{width:100%;margin-top:12px}
+#ask{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:25;display:grid;place-items:center;padding:20px}
+#ask .box{background:var(--bg);color:var(--ink);border-radius:18px;padding:20px;max-width:380px;width:100%}
+#ask h3{font:700 21px/1.2 "Space Grotesk",sans-serif;margin:0 0 8px}
+#ask p{margin:0 0 16px;white-space:pre-line}
+#ask button{width:100%;min-height:54px;font-weight:700;font-size:17px;margin-top:8px}
+#askOk{background:var(--ink);color:var(--bg)}#askNo{background:var(--card);color:var(--ink)}
+</style>
+<div id="wave"></div>
+<div id="countArea" hidden>
 <div id="kind" role="group" aria-label="What are you counting?"><button data-k="T" aria-pressed="true">Tyres</button><button data-k="B" aria-pressed="false">Batteries</button></div>
 <section id="find">
   <div class="step" id="findStep">1 · Find the tyre</div>
@@ -157,6 +181,7 @@ header :focus-visible{outline-color:#fff}
   <ul id="done"></ul>
   <div class="tools"><button id="more" hidden>Show all</button></div>
 </section>
+</div>
 </main>
 <style>
 #pinBox{position:fixed;inset:0;background:#000;color:#fff;z-index:20;display:grid;place-items:center;padding:24px;color-scheme:dark;overflow:auto}
@@ -184,9 +209,10 @@ header :focus-visible{outline-color:#fff}
 #shopCancel{margin-top:18px;background:none;color:#fff;text-decoration:underline;font-weight:700}
 </style>
 <div id="shopBox" hidden><div class="in"><img class="logo" src="logo.png" alt="mathyo tyres"><h2 id="shopQ">Where are you counting now?</h2><p id="shopNote"></p><div id="shopList"></div><button id="shopCancel" hidden>Cancel – stay here</button></div></div>
+<div id="ask" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT"></h3><p id="askP"></p><button id="askOk"></button><button id="askNo">Cancel</button></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=6"></script>
+<script src="config.js?v=7"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -196,10 +222,11 @@ const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k
 
 const SIX=['Zone A','Zone B','Zone C - Lower','Zone C - Upper','Zone D - Lower','Zone D - Upper'];
 const ZONES={'Al Quoz':SIX,'DIP':['Zone A']};
-let zone='';
-const paintZ=()=>{for(const c of $('zones').children)c.setAttribute('aria-pressed',c.dataset.z===zone)};
-function drawZ(){const zs=ZONES[loc]||[],saved=ls.get('mt_zone_'+loc);zone=zs.length===1?zs[0]:(zs.includes(saved)?saved:'');$('zones').innerHTML=zs.length?zs.map(z=>`<button class="chip" data-z="${z}" aria-pressed="false">${z}</button>`).join(''):'<span style="color:var(--mute)">Choose a location at the top first</span>';paintZ()}
-$('zones').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;zone=b.dataset.z;ls.set('mt_zone_'+loc,zone);paintZ();refresh()});
+let waves={};
+const wv=()=>waves&&loc?waves[loc]:null;
+const curZone=()=>{const w=wv();const z=w&&w.zones.find(x=>x.status==='Counting');return z?z.zone:''};
+const paintZ=()=>{const z=curZone();$('zones').innerHTML=z?`<span class="chip" aria-pressed="true" style="display:inline-grid;place-items:center">${esc(z)}</span>`:'<span style="color:var(--mute)">No zone open</span>'};
+function drawZ(){paintZ();drawWave()}
 let items=[],sel=null,year=null,loc='',user=null,db=null,rows=new Map(),showAll=false,saving=false;
 
 /* location + name */
@@ -207,7 +234,7 @@ let kind=ls.get('mt_kind')==='B'?'B':'T';
 const kindName=()=>kind==='T'?'Tyres':'Batteries';
 const dubaiDay=d=>{try{return new Date(d).toLocaleDateString('en-CA',{timeZone:'Asia/Dubai'})}catch(e){return ''}};
 const isToday=r=>dubaiDay(r.at)===dubaiDay(Date.now());
-function title(){$('listTitle').textContent=kindName()+' counted today'+(loc?' at '+loc:'')}
+function title(){const z=curZone();$('listTitle').textContent=kindName()+' counted today'+(z?' in '+z:loc?' at '+loc:'')}
 function setLoc(l){loc=l;drawZ();$('shopName').textContent=l||'–';title();renderDone();refresh()}
 function setKind(k){
   kind=k;ls.set('mt_kind',k);for(const b of $('kind').children)b.setAttribute('aria-pressed',b.dataset.k===k);
@@ -256,23 +283,26 @@ $('minus').addEventListener('click',()=>{$('qty').value=Math.max(0,qv()-1)});
 $('plus').addEventListener('click',()=>{$('qty').value=qv()+1});
 $('qty').addEventListener('focus',()=>$('qty').select());
 
-const idOf=(vref,l,z)=>(vref+'__'+l+'__'+z).replace(/[^A-Za-z0-9_-]/g,'_');
+const idOf=(vref,l,z,w)=>(vref+'__'+l+'__'+z+'__'+w).replace(/[^A-Za-z0-9_-]/g,'_');
 function refresh(){
   const b=$('save');
   if(!sel){return}
-  const need=!user?'Log in first':!loc?'Choose the shop at the top':!year?'Choose the year':!zone?'Choose the zone':'';
+  const zone=curZone(),wave=wv();
+  const need=!user?'Log in first':!loc?'Choose the shop at the top':!zone?'No zone open – start a zone first':!year?'Choose the year':'';
   b.disabled=!!need||!db||saving;b.textContent=need||(!db?'Saving not available':'Save as '+user.name);
-  const w=$('warn');const old0=year&&loc&&zone&&rows.get(idOf(year[1],loc,zone)),old=old0&&isToday(old0)?old0:null;
+  const w=$('warn');const old0=year&&loc&&zone&&wave&&rows.get(idOf(year[1],loc,zone,wave.id)),old=old0&&isToday(old0)?old0:null;
   if(old){w.hidden=false;w.textContent=`Already counted in ${zone}: ${old.qty} pcs by ${old.by||'someone'}. Saving will replace it.`}else w.hidden=true;
 }
 $('save').addEventListener('click',async()=>{
-  if(!sel||!year||!loc||!zone||!db||saving)return;
+  const zone=curZone(),w=wv();
+  if(!sel||!year||!loc||!zone||!w||!db||saving)return;
   if(!user)return;const by=user.name;
   const nw=sel.isNew?'NEW product':year[2]==='new'?'NEW year':'';
   const d={cat:(sel.c==='B'?'Battery':'Tyre')+(nw?' ('+nw+')':''),isNew:nw,product:sel.name,ref:sel.ref,variant:year[0],vref:year[1],qty:qv(),loc,zone,by,at:new Date().toISOString()};
   saving=true;refresh();
-  try{await db.doc('stock/'+idOf(d.vref,loc,zone)).set(d);toast(`Saved: ${d.qty} × ${d.product} (${d.variant}) in ${zone}`);$('q').value='';search();back()}
-  catch(e){if(e.message==='bad session'){logout('Please enter your PIN again.')}else if(e.message==='not allowed')toast('You cannot save for this location.',1);else toast('Not saved. Check internet and try again.',1)}
+  d.wave=w.id;
+  try{await db.doc('stock/'+idOf(d.vref,loc,zone,w.id)).set(d);toast(`Saved: ${d.qty} × ${d.product} (${d.variant}) in ${zone}`);$('q').value='';search();back()}
+  catch(e){if(e.message==='bad session'){logout('Please enter your PIN again.')}else if(e.message==='not allowed')toast('You cannot save for this location.',1);else if(e.message==='zone closed'){toast('This zone is closed. Start a zone first.',1);pull()}else toast('Not saved. Check internet and try again.',1)}
   saving=false;refresh();
 });
 
@@ -448,7 +478,7 @@ $('wBack').addEventListener('click',()=>{if(!wStep){closeAdd();return}if(/check/
 
 /* saved list */
 function renderDone(){
-  const all=[...rows.entries()].filter(([,r])=>isToday(r)&&(!loc||r.loc===loc)&&String(r.cat||'').startsWith(kind==='T'?'Tyre':'Battery')).sort((a,b)=>String(b[1].at).localeCompare(String(a[1].at)));
+  const all=[...rows.entries()].filter(([,r])=>isToday(r)&&(!loc||r.loc===loc)&&(!curZone()||r.zone===curZone())&&String(r.cat||'').startsWith(kind==='T'?'Tyre':'Battery')).sort((a,b)=>String(b[1].at).localeCompare(String(a[1].at)));
   const pcs=all.reduce((s,[,r])=>s+(+r.qty||0),0);
   $('sum').textContent=all.length?`${all.length} items · ${pcs} pcs`:'';
   const list=showAll?all:all.slice(0,30);$('more').hidden=all.length<=30||showAll;
@@ -478,7 +508,7 @@ const adapter={doc:p=>{const key=p.split('/')[1];return{
 function offline(m){const o=$('offline');o.hidden=!m;o.textContent=m||''}
 async function pull(){
   if(pulling||!tok||!user)return;pulling=true;
-  try{const j=await call('list');if(j.user&&JSON.stringify(j.user)!==JSON.stringify(user)){user=j.user;ls.set('mt_user',JSON.stringify(user));drawLocs()}keep(j.rows);if(!db)db=adapter;offline('');renderDone();refresh()}
+  try{const j=await call('list');applySnap(j);if(!db)db=adapter;offline('')}
   catch(e){if(e.message==='bad session')logout('Please enter your PIN again.');else offline('No connection. Showing the last saved list – it updates by itself when internet is back.')}
   pulling=false;
 }
@@ -502,10 +532,55 @@ let buf='';
 function dots(){[...$('dots').children].forEach((d,i)=>d.classList.toggle('on',i<buf.length))}
 function askPin(msg){buf='';dots();$('pinErr').textContent=msg||'';$('pinBox').hidden=false}
 function keep(list){rows=new Map((list||[]).map(r=>[r.key,r]));ls.set('mt_rows',JSON.stringify(list||[]))}
-function onLogin(u,list,fresh){user=u;$('pinBox').hidden=true;$('hello').textContent=u.name;$('av').textContent=u.name.trim().charAt(0).toUpperCase();$('ubar').hidden=false;keep(list);db=adapter;drawLocs();renderDone();refresh();if(!fresh)pull()}
+function applySnap(j){
+  if(j.user&&JSON.stringify(j.user)!==JSON.stringify(user)){user=j.user;ls.set('mt_user',JSON.stringify(user));drawLocs()}
+  if(j.waves){waves=j.waves;ls.set('mt_waves',JSON.stringify(waves))}
+  if(j.rows)keep(j.rows);
+  paintZ();drawWave();title();renderDone();refresh();
+}
+/* count waves and zones */
+const tm=d=>{try{return d?new Date(d).toLocaleString([], {weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}catch(e){return ''}};
+let askRes=null;
+function ask(t,p,ok){$('askT').textContent=t;$('askP').textContent=p;$('askOk').textContent=ok;$('ask').hidden=false;$('askOk').focus();return new Promise(r=>{askRes=r})}
+$('askOk').addEventListener('click',()=>{$('ask').hidden=true;askRes&&askRes(true)});
+$('askNo').addEventListener('click',()=>{$('ask').hidden=true;askRes&&askRes(false)});
+let busy=false;
+async function act(action,zone,msg){
+  if(busy)return;busy=true;
+  try{const j=await call(action,{loc,zone});applySnap(j);if(msg)toast(msg)}
+  catch(e){if(e.message==='bad session')logout('Please enter your PIN again.');else toast(e.message==='net'?'No internet. Try again.':e.message==='not allowed'?'Only a manager can do this.':e.message,1);pull()}
+  busy=false;
+}
+function drawWave(){
+  const box=$('wave'),area=$('countArea');
+  if(!user||!loc){box.innerHTML='';area.hidden=true;return}
+  const w=wv(),mgr=user.role==='Manager',zs=ZONES[loc]||[];
+  if(!w){
+    area.hidden=true;if(sel)back();
+    box.innerHTML=`<div class="wcard"><h2>No count is open at ${esc(loc)}</h2><p class="sub">${mgr?'Start a count wave when the team is ready. Each wave starts from zero.':'Ask Geema to start the count.'}</p>${mgr?'<button class="zbtn wide" data-a="startWave">Start count wave</button>':''}</div>`;
+    return;
+  }
+  const z0=curZone(),done=w.zones.filter(z=>z.status==='Finished').length;
+  const row=zn=>{const z=w.zones.find(x=>x.zone===zn);
+    if(z&&z.status==='Finished')return `<div class="zrow"><div><b>${esc(zn)}</b><span class="st done">Done</span><small>${esc(z.finishedBy)} · ${esc(tm(z.finishedAt))} · ${esc(z.units)} pcs</small></div>${mgr&&!z0?`<button class="zlink" data-a="reopenZone" data-z="${esc(zn)}">Reopen</button>`:'<span></span>'}</div>`;
+    if(z&&z.status==='Counting')return `<div class="zrow"><div><b>${esc(zn)}</b><span class="st">Counting</span><small>Started by ${esc(z.startedBy)} · ${esc(tm(z.startedAt))}</small></div><span></span></div>`;
+    return `<div class="zrow"><div><b>${esc(zn)}</b><small>Not counted yet</small></div>${z0?'<span></span>':`<button class="zbtn" data-a="startZone" data-z="${esc(zn)}">Start</button>`}</div>`};
+  box.innerHTML=`<div class="wcard">${z0?`<div class="now">Counting now<b>${esc(z0)}</b><button data-a="finishZone" data-z="${esc(z0)}">${esc(z0)} finished</button></div>`:''}${z0?`<details><summary class="zlink" style="display:block;padding:10px 0;cursor:pointer">All zones · ${done} of ${zs.length} done</summary>${zs.map(row).join('')}</details>`:`<h2>Count wave ${esc(w.id)}</h2><p class="sub">Started by ${esc(w.startedBy)} · ${esc(tm(w.startedAt))} · ${done} of ${zs.length} zones done</p>${zs.map(row).join('')}${mgr?'<button class="zlink wide" data-a="closeWave">Close this count wave</button>':''}`}</div>`;
+  area.hidden=!z0;if(!z0&&sel)back();
+}
+$('wave').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,z=b.dataset.z||'',w=wv();
+  if(a==='startWave'&&await ask('Start a count wave at '+loc+'?','The team can then count '+loc+' zone by zone. Each wave starts from zero.','Start count wave'))act(a,'','Count wave started');
+  if(a==='startZone'&&await ask('Start counting '+z+'?','Nobody takes stock from '+z+' until it is finished. Put the "Counting – do not take" sign on it.\n\nSold a tyre from it? Bill it in Odoo first, then count.','Start '+z))act(a,z,z+' started');
+  if(a==='finishZone'&&await ask(z+' finished?','Is every tyre and battery in '+z+' counted?\n\nAfter this, '+z+' is locked. Only Geema can open it again.','Yes, '+z+' is finished'))act(a,z,z+' finished and locked');
+  if(a==='reopenZone'&&await ask('Reopen '+z+'?','The team can change the counts in '+z+' again. Finish it again when done.','Reopen '+z))act(a,z,z+' reopened');
+  if(a==='closeWave'){const left=(ZONES[loc]||[]).filter(zn=>!w.zones.some(x=>x.zone===zn&&x.status==='Finished'));
+    if(await ask('Close count wave '+w.id+'?',(left.length?'Not counted: '+left.join(', ')+'.\n\n':'All zones are counted.\n\n')+'A report tab is made in the Google Sheet. The next count starts from zero.','Close count wave'))act(a,'','Count wave closed – report is in the sheet')}
+});
+function onLogin(u,list,fresh,wvs){user=u;waves=wvs||{};$('pinBox').hidden=true;$('hello').textContent=u.name;$('av').textContent=u.name.trim().charAt(0).toUpperCase();$('ubar').hidden=false;keep(list);db=adapter;drawLocs();renderDone();refresh();if(!fresh)pull()}
 async function login(v){
   $('pinErr').textContent='Checking…';
-  try{const j=await call('login',{pin:v});tok=j.token;exp=j.exp;ls.set('mt_tok',tok);ls.set('mt_exp',String(exp));ls.set('mt_user',JSON.stringify(j.user));onLogin(j.user,j.rows,true)}
+  try{const j=await call('login',{pin:v});tok=j.token;exp=j.exp;ls.set('mt_tok',tok);ls.set('mt_exp',String(exp));ls.set('mt_user',JSON.stringify(j.user));ls.set('mt_waves',JSON.stringify(j.waves||{}));onLogin(j.user,j.rows,true,j.waves)}
   catch(err){askPin(err.message==='bad pin'?'Wrong PIN. Try again.':err.message==='locked'?'Too many wrong PINs. Wait 15 minutes.':err.message==='net'?'No internet connection. Try again.':'Problem: '+err.message)}
 }
 $('keys').addEventListener('click',e=>{
@@ -514,10 +589,10 @@ $('keys').addEventListener('click',e=>{
   dots();$('pinErr').textContent='';if(buf.length===4){const v=buf;buf='';setTimeout(()=>{dots();login(v)},150)}
 });
 addEventListener('keydown',e=>{if($('pinBox').hidden)return;const k=/^\d$/.test(e.key)?e.key:e.key==='Backspace'?'b':null;if(k)$('keys').querySelector(`[data-k="${k}"]`).click()});
-function logout(msg){if(tok&&!msg)call('logout').catch(()=>{});tok='';exp=0;['mt_tok','mt_exp','mt_user','mt_rows'].forEach(k=>ls.set(k,''));user=null;db=null;rows=new Map();$('hello').textContent='';$('ubar').hidden=true;$('shopBox').hidden=true;$('shopChange').hidden=true;setLoc('');back();renderDone();askPin(msg)}
+function logout(msg){if(tok&&!msg)call('logout').catch(()=>{});tok='';exp=0;['mt_tok','mt_exp','mt_user','mt_rows','mt_waves'].forEach(k=>ls.set(k,''));user=null;waves={};db=null;rows=new Map();$('hello').textContent='';$('ubar').hidden=true;$('shopBox').hidden=true;$('shopChange').hidden=true;setLoc('');back();renderDone();askPin(msg)}
 $('logout').addEventListener('click',()=>logout());
 if(!API){offline('This app is not connected to the Google Sheet yet.');$('pinErr').textContent='App not connected yet.'}
-else if(tok&&exp>Date.now()&&jget('mt_user')){onLogin(jget('mt_user'),jget('mt_rows')||[],false)}else{if(tok)logout('New day – enter your PIN.');else askPin()}
+else if(tok&&exp>Date.now()&&jget('mt_user')){onLogin(jget('mt_user'),jget('mt_rows')||[],false,jget('mt_waves')||{})}else{if(tok)logout('New day – enter your PIN.');else askPin()}
 setInterval(()=>{if(tok&&Date.now()>exp)logout('New day – enter your PIN.')},60000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 setInterval(()=>{if(document.visibilityState==='visible'&&db)pull()},15000);

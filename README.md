@@ -51,6 +51,14 @@ This leaves the main website alone. It can take up to an hour to start working.
 - Changing someone's PIN or setting Active to `No` signs them out at once, on every phone.
 - After 50 wrong PINs within 15 minutes, all logins pause for 15 minutes.
 
+## Count waves (monthly stock check)
+- Only a **Manager** (Users tab, column E) can start or close a count wave, or reopen a finished zone. Geema is the Manager.
+- With no wave open at a shop, nobody can count there.
+- Zones are counted one at a time, in any order: **Start** a zone, count it, tap **finished**. A finished zone is locked.
+- While a zone is being counted, nothing is taken from it. A tyre that must be sold from it is billed in Odoo first, then the shelf is counted.
+- Closing a wave makes a tab **Report <wave>** in the sheet: every zone with who counted it and when it finished, every item counted, and an empty **Odoo qty at zone finish** column. Fill it with Odoo's stock at that zone's finish time; the **Difference** column then shows what is missing or extra.
+- Tabs: **Waves** (one row per wave), **Zone Status** (one row per zone per wave). Don't edit them by hand while a count is running.
+
 ## Speed
 - After the first visit, the app and the product list are kept on the phone (`sw.js`), so the app opens straight away and the last list shows even on weak signal.
 - Optional: in Apps Script, open **Triggers** (clock icon) → **Add trigger** → function `keepWarm`, time-driven, every 10 minutes. This keeps the script awake so saves answer faster.

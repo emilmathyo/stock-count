@@ -3,10 +3,17 @@
  * Works from any Apps Script project: it opens the LIVE - Stock Count sheet by its ID.
  * Deploy > New deployment > Web app > Execute as: Me > Who has access: Anyone.
  *
- * Users tab:  A Name | B PIN (4 digits) | C Locations (comma separated: Al Quoz, DIP) | D Active (Yes/No)
- * Every save and delete is written to the Activity Log tab under the user's name.
+ * Users tab:  A Name | B PIN (4 digits) | C Locations (Al Quoz, DIP) | D Active (Yes/No) | E Role (Manager/Counter)
  *
- * The team sees and can delete only the counts saved today (Dubai time). All days stay in the sheet.
+ * Count waves:
+ *  - A Manager starts a wave for a shop. With no open wave, nobody can count in that shop.
+ *  - Zones are counted one at a time: Start zone > count > Zone finished. A finished zone is locked;
+ *    only a Manager can reopen it. Saves are only accepted into the zone that is open.
+ *  - Closing a wave writes a report tab ("Report AQ-2027-01-05") with every zone and every count,
+ *    plus empty "Odoo qty at zone finish" cells to compare against Odoo.
+ *
+ * The team sees and can delete only today's counts in the open zone. Every wave stays in the sheet.
+ * Every save, delete and zone step is written to the Activity Log under the person's name.
  *
  * Login: the PIN is sent once. The phone then gets a session pass that works until midnight (Dubai time),
  * so the PIN is never stored on the phone. Changing a PIN or setting Active to No blocks the person at once.
@@ -18,7 +25,13 @@ const SHEET_ID = '1wYw5ZGmlKcV8fbXvN0JA6eQzMk5pdNB659lEdXBHbJg';
 const STOCK_TAB = 'Stock Count';
 const USERS_TAB = 'Users';
 const LOG_TAB = 'Activity Log';
-const COLS = 11; // A Location ... J Counted at, K Key
+const WAVES_TAB = 'Waves';
+const ZONES_TAB = 'Zone Status';
+const COLS = 12; // A Location ... J Counted at, K Key, L Wave
+const KEY_COL = 11;
+const SIX = ['Zone A', 'Zone B', 'Zone C - Lower', 'Zone C - Upper', 'Zone D - Lower', 'Zone D - Upper'];
+const ZONES = { 'Al Quoz': SIX, 'DIP': ['Zone A'] };
+const LOC_CODE = { 'Al Quoz': 'AQ', 'DIP': 'DIP' };
 
 function doGet() {
   return out({ ok: true, app: 'mathyo stock count' });
@@ -53,7 +66,7 @@ function handle(e) {
     const exp = nextMidnightDubai();
     PropertiesService.getScriptProperties().setProperty('s_' + token, JSON.stringify({ name: user.name, pin: user.pin, exp: exp }));
     cleanSessions();
-    return out({ ok: true, token: token, exp: exp, user: pub(user), rows: readAll(sh, user) });
+    return out(Object.assign({ ok: true, token: token, exp: exp }, snapshot(ss, sh, user)));
   }
 
   user = fromSession(ss, req.token);
@@ -63,11 +76,65 @@ function handle(e) {
     PropertiesService.getScriptProperties().deleteProperty('s_' + String(req.token));
     return out({ ok: true });
   }
-  if (req.action === 'list') return out({ ok: true, user: pub(user), rows: readAll(sh, user) });
+  if (req.action === 'list') return out(Object.assign({ ok: true }, snapshot(ss, sh, user)));
+
+  const loc = String(req.loc || (req.row && req.row.loc) || '');
+  if (user.locations.indexOf(loc) < 0 || !ZONES[loc]) return out({ ok: false, error: 'not allowed' });
+  const manager = user.role === 'Manager';
 
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    const wave = openWave(ss, loc);
+
+    if (req.action === 'startWave') {
+      if (!manager) return out({ ok: false, error: 'not allowed' });
+      if (wave) return out({ ok: false, error: 'A count is already open at ' + loc });
+      const id = newWaveId(ss, loc);
+      ss.getSheetByName(WAVES_TAB).appendRow([id, loc, 'Open', user.name, new Date(), '', '', '']);
+      logStep(ss, user.name, 'Wave started', loc, '', id);
+      return out(Object.assign({ ok: true }, snapshot(ss, sh, user)));
+    }
+
+    if (!wave) return out({ ok: false, error: 'No count is open at ' + loc });
+    const zones = zoneRows(ss, wave.id, loc);
+    const counting = zones.find(z => z.status === 'Counting');
+
+    if (req.action === 'closeWave') {
+      if (!manager) return out({ ok: false, error: 'not allowed' });
+      if (counting) return out({ ok: false, error: counting.zone + ' is still being counted. Finish it first.' });
+      const report = writeReport(ss, sh, wave, loc, user.name);
+      ss.getSheetByName(WAVES_TAB).getRange(wave.row, 3, 1, 6).setValues([['Closed', wave.startedBy, wave.startedAt, user.name, new Date(), report]]);
+      logStep(ss, user.name, 'Wave closed', loc, '', wave.id);
+      return out(Object.assign({ ok: true, report: report }, snapshot(ss, sh, user)));
+    }
+
+    if (req.action === 'startZone' || req.action === 'finishZone' || req.action === 'reopenZone') {
+      const zone = String(req.zone || '');
+      if (ZONES[loc].indexOf(zone) < 0) return out({ ok: false, error: 'Unknown zone' });
+      const z = zones.find(r => r.zone === zone);
+      const zs = ss.getSheetByName(ZONES_TAB);
+
+      if (req.action === 'startZone') {
+        if (counting) return out({ ok: false, error: counting.zone + ' is still being counted. Finish it first.' });
+        if (z && z.status === 'Finished') return out({ ok: false, error: zone + ' is already finished.' });
+        zs.appendRow([wave.id, loc, zone, 'Counting', user.name, new Date(), '', '', '', '']);
+        logStep(ss, user.name, 'Zone started', loc, zone, wave.id);
+      } else if (req.action === 'finishZone') {
+        if (!z || z.status !== 'Counting') return out({ ok: false, error: zone + ' is not being counted.' });
+        const t = zoneTotals(sh, wave.id, loc, zone);
+        zs.getRange(z.row, 4, 1, 7).setValues([['Finished', z.startedBy, z.startedAt, user.name, new Date(), t.items, t.units]]);
+        logStep(ss, user.name, 'Zone finished', loc, zone, wave.id);
+      } else {
+        if (!manager) return out({ ok: false, error: 'not allowed' });
+        if (!z || z.status !== 'Finished') return out({ ok: false, error: zone + ' is not finished.' });
+        if (counting) return out({ ok: false, error: counting.zone + ' is still being counted. Finish it first.' });
+        zs.getRange(z.row, 4, 1, 7).setValues([['Counting', z.startedBy, z.startedAt, '', '', '', '']]);
+        logStep(ss, user.name, 'Zone reopened', loc, zone, wave.id);
+      }
+      return out(Object.assign({ ok: true }, snapshot(ss, sh, user)));
+    }
+
     const key = String(req.key || '').replace(/[^A-Za-z0-9_-]/g, '');
     if (!key) return out({ ok: false, error: 'no key' });
     const row = findRow(sh, key);
@@ -75,13 +142,13 @@ function handle(e) {
 
     if (req.action === 'save') {
       const d = req.row || {};
-      const loc = String(d.loc || '');
-      if (user.locations.indexOf(loc) < 0) return out({ ok: false, error: 'not allowed' });
-      if (old && user.locations.indexOf(String(old[0])) < 0) return out({ ok: false, error: 'not allowed' });
+      const zone = String(d.zone || '');
+      if (!counting || counting.zone !== zone) return out({ ok: false, error: 'zone closed' });
+      if (old && (String(old[0]) !== loc || String(old[11]) !== wave.id)) return out({ ok: false, error: 'not allowed' });
       const qty = Math.max(0, Math.floor(Number(d.qty) || 0));
       const vals = [
-        txt(loc), txt(d.zone), txt(d.cat), txt(d.product), txt(d.ref), txt(d.variant), txt(d.vref),
-        qty, user.name, new Date(), key
+        txt(loc), txt(zone), txt(d.cat), txt(d.product), txt(d.ref), txt(d.variant), txt(d.vref),
+        qty, user.name, new Date(), key, wave.id
       ];
       if (row) sh.getRange(row, 1, 1, COLS).setValues([vals]);
       else sh.appendRow(vals);
@@ -91,7 +158,8 @@ function handle(e) {
 
     if (req.action === 'delete') {
       if (!row) return out({ ok: true });
-      if (user.locations.indexOf(String(old[0])) < 0) return out({ ok: false, error: 'not allowed' });
+      if (String(old[0]) !== loc || String(old[11]) !== wave.id) return out({ ok: false, error: 'not allowed' });
+      if (!counting || counting.zone !== String(old[1])) return out({ ok: false, error: 'zone closed' });
       if (dubaiDay(old[9]) !== dubaiDay(new Date())) return out({ ok: false, error: 'not allowed' }); // only today's counts can be deleted
       sh.deleteRow(row);
       log(ss, user.name, 'Deleted', old, old[7], '');
@@ -103,18 +171,117 @@ function handle(e) {
   }
 }
 
+// What the phone needs: who is logged in, today's counts in open waves, and each shop's wave and zones.
+function snapshot(ss, sh, user) {
+  const waves = {};
+  user.locations.forEach(loc => {
+    const w = openWave(ss, loc);
+    waves[loc] = w ? {
+      id: w.id, startedBy: w.startedBy, startedAt: iso(w.startedAt),
+      zones: zoneRows(ss, w.id, loc).map(z => ({
+        zone: z.zone, status: z.status, startedBy: z.startedBy, startedAt: iso(z.startedAt),
+        finishedBy: z.finishedBy, finishedAt: iso(z.finishedAt), items: z.items, units: z.units
+      }))
+    } : null;
+  });
+  return { user: pub(user), rows: readAll(sh, user, waves), waves: waves };
+}
+
+function openWave(ss, loc) {
+  const sh = ss.getSheetByName(WAVES_TAB);
+  const last = sh.getLastRow();
+  if (last < 2) return null;
+  const v = sh.getRange(2, 1, last - 1, 8).getValues();
+  for (let i = v.length - 1; i >= 0; i--) {
+    if (String(v[i][1]) === loc && String(v[i][2]) === 'Open') {
+      return { row: i + 2, id: String(v[i][0]), startedBy: String(v[i][3]), startedAt: v[i][4] };
+    }
+  }
+  return null;
+}
+
+function newWaveId(ss, loc) {
+  const sh = ss.getSheetByName(WAVES_TAB);
+  const last = sh.getLastRow();
+  const ids = last < 2 ? [] : sh.getRange(2, 1, last - 1, 1).getValues().map(r => String(r[0]));
+  const base = LOC_CODE[loc] + '-' + dubaiDay(new Date());
+  let id = base, n = 2;
+  while (ids.indexOf(id) >= 0) id = base + '-' + n++;
+  return id;
+}
+
+function zoneRows(ss, waveId, loc) {
+  const sh = ss.getSheetByName(ZONES_TAB);
+  const last = sh.getLastRow();
+  if (last < 2) return [];
+  return sh.getRange(2, 1, last - 1, 10).getValues()
+    .map((v, i) => ({ row: i + 2, wave: String(v[0]), loc: String(v[1]), zone: String(v[2]), status: String(v[3]),
+      startedBy: String(v[4]), startedAt: v[5], finishedBy: String(v[6]), finishedAt: v[7], items: v[8], units: v[9] }))
+    .filter(z => z.wave === waveId && z.loc === loc);
+}
+
+function zoneTotals(sh, waveId, loc, zone) {
+  const last = sh.getLastRow();
+  if (last < 2) return { items: 0, units: 0 };
+  const v = sh.getRange(2, 1, last - 1, COLS).getValues()
+    .filter(r => String(r[11]) === waveId && String(r[0]) === loc && String(r[1]) === zone);
+  return { items: v.length, units: v.reduce((s, r) => s + (Number(r[7]) || 0), 0) };
+}
+
+function writeReport(ss, sh, wave, loc, closedBy) {
+  const name = 'Report ' + wave.id;
+  const old = ss.getSheetByName(name);
+  if (old) ss.deleteSheet(old);
+  const rep = ss.insertSheet(name);
+  const zones = zoneRows(ss, wave.id, loc);
+  const last = sh.getLastRow();
+  const counts = last < 2 ? [] : sh.getRange(2, 1, last - 1, COLS).getValues()
+    .filter(r => String(r[11]) === wave.id && String(r[0]) === loc)
+    .sort((a, b) => (ZONES[loc].indexOf(String(a[1])) - ZONES[loc].indexOf(String(b[1]))) || String(a[3]).localeCompare(String(b[3])));
+  const fin = {};
+  zones.forEach(z => { fin[z.zone] = z.finishedAt; });
+
+  const lines = [];
+  lines.push(['Stock count report: ' + loc + ', wave ' + wave.id]);
+  lines.push(['Started by ' + wave.startedBy + ' on ' + stamp(wave.startedAt) + '. Closed by ' + closedBy + ' on ' + stamp(new Date()) + '.']);
+  lines.push(['']);
+  lines.push(['Zone', 'Status', 'Counted by', 'Started', 'Finished', 'Items', 'Units']);
+  ZONES[loc].forEach(zn => {
+    const z = zones.find(r => r.zone === zn);
+    lines.push(z ? [zn, z.status, z.finishedBy || z.startedBy, stamp(z.startedAt), stamp(z.finishedAt), z.items, z.units]
+               : [zn, 'Not counted', '', '', '', 0, 0]);
+  });
+  lines.push(['']);
+  const head = lines.length + 1;
+  lines.push(['Zone', 'Category', 'Product', 'Internal Reference', 'Year', 'Variant Reference', 'Counted Qty',
+    'Counted by', 'Counted at', 'Zone finished at', 'Odoo qty at zone finish', 'Difference']);
+  counts.forEach((r, i) => {
+    const n = head + 1 + i;
+    lines.push([r[1], r[2], r[3], r[4], String(r[5]), r[6], r[7], r[8], stamp(r[9]), stamp(fin[String(r[1])]), '',
+      '=IF(K' + n + '="","",G' + n + '-K' + n + ')']);
+  });
+  const width = 12;
+  rep.getRange(1, 1, lines.length, width).setValues(lines.map(r => r.concat(Array(width - r.length).fill(''))));
+  rep.getRange(1, 1).setFontWeight('bold').setFontSize(13);
+  rep.getRange(4, 1, 1, 7).setFontWeight('bold').setBackground('#000000').setFontColor('#ffffff');
+  rep.getRange(head, 1, 1, width).setFontWeight('bold').setBackground('#000000').setFontColor('#ffffff');
+  rep.setFrozenRows(0);
+  return name;
+}
+
 function users(ss) {
   const cache = CacheService.getScriptCache();
   const hit = cache.get('users');
   if (hit) return JSON.parse(hit);
   const sh = ss.getSheetByName(USERS_TAB);
   const last = sh.getLastRow();
-  const list = last < 2 ? [] : sh.getRange(2, 1, last - 1, 4).getValues()
+  const list = last < 2 ? [] : sh.getRange(2, 1, last - 1, 5).getValues()
     .filter(r => String(r[0]).trim() && String(r[3]).trim().toLowerCase() !== 'no')
     .map(r => ({
       name: String(r[0]).trim(),
       pin: String(r[1]).trim().padStart(4, '0'),
-      locations: String(r[2]).split(',').map(x => x.trim()).filter(Boolean)
+      locations: String(r[2]).split(',').map(x => x.trim()).filter(Boolean),
+      role: String(r[4]).trim().toLowerCase() === 'manager' ? 'Manager' : 'Counter'
     }));
   cache.put('users', JSON.stringify(list), 60); // re-read the Users tab at most once a minute
   return list;
@@ -143,7 +310,20 @@ function dubaiDay(d) {
   return Utilities.formatDate(d, 'Asia/Dubai', 'yyyy-MM-dd');
 }
 
-function pub(u) { return { name: u.name, locations: u.locations }; }
+function stamp(d) {
+  if (!d) return '';
+  if (!(d instanceof Date)) d = new Date(d);
+  if (isNaN(d)) return '';
+  return Utilities.formatDate(d, 'Asia/Dubai', 'yyyy-MM-dd HH:mm');
+}
+
+function iso(d) {
+  if (!d) return '';
+  if (!(d instanceof Date)) d = new Date(d);
+  return isNaN(d) ? '' : d.toISOString();
+}
+
+function pub(u) { return { name: u.name, locations: u.locations, role: u.role }; }
 
 function nextMidnightDubai() {
   const day = 86400000, dubai = 4 * 3600000;
@@ -165,17 +345,19 @@ function keepWarm() {
   users(SpreadsheetApp.openById(SHEET_ID));
 }
 
-function readAll(sh, user) {
+// Today's counts in each shop's open wave.
+function readAll(sh, user, waves) {
   const last = sh.getLastRow();
   if (last < 2) return [];
   const today = dubaiDay(new Date());
   return sh.getRange(2, 1, last - 1, COLS).getValues()
-    .filter(v => v[10] && user.locations.indexOf(String(v[0])) >= 0 && dubaiDay(v[9]) === today) // team sees only today's counts
+    .filter(v => v[10] && user.locations.indexOf(String(v[0])) >= 0 && waves[String(v[0])] &&
+      String(v[11]) === waves[String(v[0])].id && dubaiDay(v[9]) === today)
     .map(v => ({
       loc: String(v[0]), zone: String(v[1]), cat: String(v[2]), product: String(v[3]), ref: String(v[4]),
       variant: String(v[5]), vref: String(v[6]), qty: Number(v[7]) || 0, by: String(v[8]),
       at: v[9] instanceof Date ? v[9].toISOString() : String(v[9]),
-      key: String(v[10]),
+      key: String(v[10]), wave: String(v[11]),
       isNew: (String(v[2]).match(/\((NEW[^)]*)\)/) || [])[1] || ''
     }));
 }
@@ -183,14 +365,18 @@ function readAll(sh, user) {
 function findRow(sh, key) {
   const last = sh.getLastRow();
   if (last < 2) return 0;
-  const keys = sh.getRange(2, COLS, last - 1, 1).getValues();
+  const keys = sh.getRange(2, KEY_COL, last - 1, 1).getValues();
   for (let i = 0; i < keys.length; i++) if (String(keys[i][0]) === key) return i + 2;
   return 0;
 }
 
-// When | User | Action | Location | Zone | Product | Year | Variant Reference | Old Qty | New Qty
+// When | User | Action | Location | Zone | Product | Year | Variant Reference | Old Qty | New Qty | Wave
 function log(ss, name, action, v, oldQty, newQty) {
-  ss.getSheetByName(LOG_TAB).appendRow([new Date(), name, action, v[0], v[1], v[3], v[5], v[6], oldQty, newQty]);
+  ss.getSheetByName(LOG_TAB).appendRow([new Date(), name, action, v[0], v[1], v[3], v[5], v[6], oldQty, newQty, v[11] || '']);
+}
+
+function logStep(ss, name, action, loc, zone, waveId) {
+  ss.getSheetByName(LOG_TAB).appendRow([new Date(), name, action, loc, zone, '', '', '', '', '', waveId]);
 }
 
 // Plain text only; stops anything typed from being read as a formula.
