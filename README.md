@@ -89,3 +89,13 @@ Tap **Dashboard** on the shop screen to see every count wave for that shop, the 
 When someone adds a tyre or battery that is not in the list (or a new year for a tyre), it is saved once in the **Added Products** tab of the stock sheet. From then on everyone finds it in search, marked "Added by the team".
 - Office column: write **Added** once it is in the Product Master, or **Remove** to take a wrong entry out of the app.
 - Next time products.json is rebuilt from the Product Master, added items that are now in the master are found there as normal.
+
+## Automatic Code.gs deploy (GitHub Actions)
+Every push that changes `apps-script/` deploys it to the live web app (same URL). One-time setup:
+1. Turn on the Apps Script API: https://script.google.com/home/usersettings
+2. On a computer with Node.js, run `npx @google/clasp@2.4.2 login` and sign in with the Google account that owns the script. It creates a file `.clasprc.json` in your home folder.
+3. GitHub repo > Settings > Secrets and variables > Actions > New repository secret:
+   - `CLASPRC_JSON` = the whole content of `.clasprc.json`
+   - `SCRIPT_ID` = Apps Script > Project Settings > Script ID
+4. Actions tab > Deploy Apps Script > Run workflow, to test.
+Until the secrets exist, the workflow skips itself.
