@@ -212,7 +212,7 @@ header :focus-visible{outline-color:#fff}
 <div id="ask" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT"></h3><p id="askP"></p><button id="askOk"></button><button id="askNo">Cancel</button></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=7"></script>
+<script src="config.js?v=8"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -222,7 +222,7 @@ const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k
 
 const SIX=['Zone A','Zone B','Zone C - Lower','Zone C - Upper','Zone D - Lower','Zone D - Upper'];
 const ZONES={'Al Quoz':SIX,'DIP':['Zone A']};
-let waves={};
+let waves={},reports={};
 const wv=()=>waves&&loc?waves[loc]:null;
 const curZone=()=>{const w=wv();const z=w&&w.zones.find(x=>x.status==='Counting');return z?z.zone:''};
 const paintZ=()=>{const z=curZone();$('zones').innerHTML=z?`<span class="chip" aria-pressed="true" style="display:inline-grid;place-items:center">${esc(z)}</span>`:'<span style="color:var(--mute)">No zone open</span>'};
@@ -520,8 +520,8 @@ function drawLocs(){
 }
 function openShop(change){
   const L=(user?user.locations:[]).filter(l=>ZONES[l]);
-  $('shopQ').textContent=change?'Change shop?':'Where are you counting now?';
-  $('shopNote').textContent=change?'You are counting at '+loc+'. Everything you save next goes to the shop you choose.':'Hi '+user.name+'. Choose the shop you are standing in.';
+  $('shopQ').textContent=change?'Change shop?':(user&&user.role==='Manager'?'Which shop?':'Where are you counting now?');
+  $('shopNote').textContent=change?'You are counting at '+loc+'. Everything you save next goes to the shop you choose.':'Hi '+user.name+'. '+(user.role==='Manager'?'Choose the shop to manage.':'Choose the shop you are standing in.');
   $('shopList').innerHTML=L.filter(l=>!change||l!==loc).map(l=>`<button data-l="${esc(l)}">${esc(l)}</button>`).join('');
   $('shopCancel').hidden=!change;$('shopBox').hidden=false;
 }
@@ -535,6 +535,7 @@ function keep(list){rows=new Map((list||[]).map(r=>[r.key,r]));ls.set('mt_rows',
 function applySnap(j){
   if(j.user&&JSON.stringify(j.user)!==JSON.stringify(user)){user=j.user;ls.set('mt_user',JSON.stringify(user));drawLocs()}
   if(j.waves){waves=j.waves;ls.set('mt_waves',JSON.stringify(waves))}
+  if(j.reports)reports=j.reports;
   if(j.rows)keep(j.rows);
   paintZ();drawWave();title();renderDone();refresh();
 }
@@ -547,7 +548,7 @@ $('askNo').addEventListener('click',()=>{$('ask').hidden=true;askRes&&askRes(fal
 let busy=false;
 async function act(action,zone,msg){
   if(busy)return;busy=true;
-  try{const j=await call(action,{loc,zone});applySnap(j);if(msg)toast(msg)}
+  try{const j=await call(action,{loc,zone});applySnap(j);if(action==='closeWave'&&j.emailed&&j.emailed.length)msg='Count wave closed – report emailed to '+j.emailed.join(', ');if(msg)toast(msg)}
   catch(e){if(e.message==='bad session')logout('Please enter your PIN again.');else toast(e.message==='net'?'No internet. Try again.':e.message==='not allowed'?'Only a manager can do this.':e.message,1);pull()}
   busy=false;
 }
@@ -557,10 +558,21 @@ function drawWave(){
   const w=wv(),mgr=user.role==='Manager',zs=ZONES[loc]||[];
   if(!w){
     area.hidden=true;if(sel)back();
-    box.innerHTML=`<div class="wcard"><h2>No count is open at ${esc(loc)}</h2><p class="sub">${mgr?'Start a count wave when the team is ready. Each wave starts from zero.':'Ask Geema to start the count.'}</p>${mgr?'<button class="zbtn wide" data-a="startWave">Start count wave</button>':''}</div>`;
+    const rp=mgr&&reports[loc];
+    box.innerHTML=`<div class="wcard"><h2>No count is open at ${esc(loc)}</h2><p class="sub">${mgr?'Start a count wave when the team is ready. Each wave starts from zero.':'Ask Geema to start the count.'}</p>${mgr?'<button class="zbtn wide" data-a="startWave">Start count wave</button>':''}${rp&&/^https:\/\/docs\.google\.com\//.test(rp.url)?`<p class="sub" style="margin:14px 0 0">Last report: wave ${esc(rp.wave)}, closed ${esc(tm(rp.closedAt))}. <a href="${esc(rp.url)}" target="_blank" rel="noopener" style="color:var(--ink);font-weight:700">Open in Google Sheet</a></p>`:''}</div>`;
     return;
   }
   const z0=curZone(),done=w.zones.filter(z=>z.status==='Finished').length;
+  if(mgr){
+    area.hidden=true;if(sel)back();
+    const zc=w.zones.find(z=>z.status==='Counting');
+    const mrow=zn=>{const z=w.zones.find(x=>x.zone===zn);
+      if(z&&z.status==='Finished')return `<div class="zrow"><div><b>${esc(zn)}</b><span class="st done">Done</span><small>${esc(z.finishedBy)} · ${esc(tm(z.finishedAt))} · ${esc(z.items)} items · ${esc(z.units)} pcs</small></div>${zc?'<span></span>':`<button class="zlink" data-a="reopenZone" data-z="${esc(zn)}">Reopen</button>`}</div>`;
+      if(z&&z.status==='Counting')return `<div class="zrow"><div><b>${esc(zn)}</b><span class="st">Counting</span><small>${esc(z.startedBy)} · since ${esc(tm(z.startedAt))}</small></div><button class="zlink" data-a="finishZone" data-z="${esc(zn)}">Mark finished</button></div>`;
+      return `<div class="zrow"><div><b>${esc(zn)}</b><small>Not counted yet</small></div><span></span></div>`};
+    box.innerHTML=`<div class="wcard"><h2>Count wave ${esc(w.id)}</h2><p class="sub">Started by ${esc(w.startedBy)} · ${esc(tm(w.startedAt))} · <b>${done} of ${zs.length} zones done</b>${zc?' · counting '+esc(zc.zone)+' now':''}</p>${zs.map(mrow).join('')}${zc?'<p class="sub" style="margin:12px 0 0">You can close the wave when no zone is being counted.</p>':'<button class="zbtn wide" data-a="closeWave">Close count wave and get the report</button>'}</div>`;
+    return;
+  }
   const row=zn=>{const z=w.zones.find(x=>x.zone===zn);
     if(z&&z.status==='Finished')return `<div class="zrow"><div><b>${esc(zn)}</b><span class="st done">Done</span><small>${esc(z.finishedBy)} · ${esc(tm(z.finishedAt))} · ${esc(z.units)} pcs</small></div>${mgr&&!z0?`<button class="zlink" data-a="reopenZone" data-z="${esc(zn)}">Reopen</button>`:'<span></span>'}</div>`;
     if(z&&z.status==='Counting')return `<div class="zrow"><div><b>${esc(zn)}</b><span class="st">Counting</span><small>Started by ${esc(z.startedBy)} · ${esc(tm(z.startedAt))}</small></div><span></span></div>`;
@@ -572,12 +584,12 @@ $('wave').addEventListener('click',async e=>{
   const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,z=b.dataset.z||'',w=wv();
   if(a==='startWave'&&await ask('Start a count wave at '+loc+'?','The team can then count '+loc+' zone by zone. Each wave starts from zero.','Start count wave'))act(a,'','Count wave started');
   if(a==='startZone'&&await ask('Start counting '+z+'?','Nobody takes stock from '+z+' until it is finished. Put the "Counting – do not take" sign on it.\n\nSold a tyre from it? Bill it in Odoo first, then count.','Start '+z))act(a,z,z+' started');
-  if(a==='finishZone'&&await ask(z+' finished?','Is every tyre and battery in '+z+' counted?\n\nAfter this, '+z+' is locked. Only Geema can open it again.','Yes, '+z+' is finished'))act(a,z,z+' finished and locked');
+  if(a==='finishZone'&&await ask(z+' finished?',(user.role==='Manager'?'Only do this if the team has counted every tyre and battery in '+z+' and forgot to tap finished.':'Is every tyre and battery in '+z+' counted?')+'\n\nAfter this, '+z+' is locked. Only Geema can open it again.','Yes, '+z+' is finished'))act(a,z,z+' finished and locked');
   if(a==='reopenZone'&&await ask('Reopen '+z+'?','The team can change the counts in '+z+' again. Finish it again when done.','Reopen '+z))act(a,z,z+' reopened');
   if(a==='closeWave'){const left=(ZONES[loc]||[]).filter(zn=>!w.zones.some(x=>x.zone===zn&&x.status==='Finished'));
-    if(await ask('Close count wave '+w.id+'?',(left.length?'Not counted: '+left.join(', ')+'.\n\n':'All zones are counted.\n\n')+'A report tab is made in the Google Sheet. The next count starts from zero.','Close count wave'))act(a,'','Count wave closed – report is in the sheet')}
+    if(await ask('Close count wave '+w.id+'?',(left.length?'Not counted: '+left.join(', ')+'.\n\n':'All zones are counted.\n\n')+'The report is saved in the Google Sheet and emailed to you. The next count starts from zero.','Close count wave'))act(a,'','Count wave closed – report is in the sheet')}
 });
-function onLogin(u,list,fresh,wvs){user=u;waves=wvs||{};$('pinBox').hidden=true;$('hello').textContent=u.name;$('av').textContent=u.name.trim().charAt(0).toUpperCase();$('ubar').hidden=false;keep(list);db=adapter;drawLocs();renderDone();refresh();if(!fresh)pull()}
+function onLogin(u,list,fresh,wvs){user=u;waves=wvs||{};document.querySelector('.shop .lbl').textContent=u.role==='Manager'?'Managing':'Counting at';$('pinBox').hidden=true;$('hello').textContent=u.name;$('av').textContent=u.name.trim().charAt(0).toUpperCase();$('ubar').hidden=false;keep(list);db=adapter;drawLocs();renderDone();refresh();if(!fresh)pull()}
 async function login(v){
   $('pinErr').textContent='Checking…';
   try{const j=await call('login',{pin:v});tok=j.token;exp=j.exp;ls.set('mt_tok',tok);ls.set('mt_exp',String(exp));ls.set('mt_user',JSON.stringify(j.user));ls.set('mt_waves',JSON.stringify(j.waves||{}));onLogin(j.user,j.rows,true,j.waves)}
@@ -589,7 +601,7 @@ $('keys').addEventListener('click',e=>{
   dots();$('pinErr').textContent='';if(buf.length===4){const v=buf;buf='';setTimeout(()=>{dots();login(v)},150)}
 });
 addEventListener('keydown',e=>{if($('pinBox').hidden)return;const k=/^\d$/.test(e.key)?e.key:e.key==='Backspace'?'b':null;if(k)$('keys').querySelector(`[data-k="${k}"]`).click()});
-function logout(msg){if(tok&&!msg)call('logout').catch(()=>{});tok='';exp=0;['mt_tok','mt_exp','mt_user','mt_rows','mt_waves'].forEach(k=>ls.set(k,''));user=null;waves={};db=null;rows=new Map();$('hello').textContent='';$('ubar').hidden=true;$('shopBox').hidden=true;$('shopChange').hidden=true;setLoc('');back();renderDone();askPin(msg)}
+function logout(msg){if(tok&&!msg)call('logout').catch(()=>{});tok='';exp=0;['mt_tok','mt_exp','mt_user','mt_rows','mt_waves'].forEach(k=>ls.set(k,''));user=null;waves={};reports={};db=null;rows=new Map();$('hello').textContent='';$('ubar').hidden=true;$('shopBox').hidden=true;$('shopChange').hidden=true;setLoc('');back();renderDone();askPin(msg)}
 $('logout').addEventListener('click',()=>logout());
 if(!API){offline('This app is not connected to the Google Sheet yet.');$('pinErr').textContent='App not connected yet.'}
 else if(tok&&exp>Date.now()&&jget('mt_user')){onLogin(jget('mt_user'),jget('mt_rows')||[],false,jget('mt_waves')||{})}else{if(tok)logout('New day – enter your PIN.');else askPin()}

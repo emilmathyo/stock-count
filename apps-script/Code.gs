@@ -3,7 +3,10 @@
  * Works from any Apps Script project: it opens the LIVE - Stock Count sheet by its ID.
  * Deploy > New deployment > Web app > Execute as: Me > Who has access: Anyone.
  *
- * Users tab:  A Name | B PIN (4 digits) | C Locations (Al Quoz, DIP) | D Active (Yes/No) | E Role (Manager/Counter)
+ * Users tab:  A Name | B PIN (4 digits) | C Locations (Al Quoz, DIP) | D Active (Yes/No) | E Role (Manager/Counter) | F Email
+ *
+ * Managers do not count: they start and close waves, follow progress, and can finish or reopen a zone.
+ * When a wave is closed, the report is emailed (with a CSV file) to every Manager of that shop who has an Email.
  *
  * Count waves:
  *  - A Manager starts a wave for a shop. With no open wave, nobody can count in that shop.
@@ -104,9 +107,10 @@ function handle(e) {
       if (!manager) return out({ ok: false, error: 'not allowed' });
       if (counting) return out({ ok: false, error: counting.zone + ' is still being counted. Finish it first.' });
       const report = writeReport(ss, sh, wave, loc, user.name);
-      ss.getSheetByName(WAVES_TAB).getRange(wave.row, 3, 1, 6).setValues([['Closed', wave.startedBy, wave.startedAt, user.name, new Date(), report]]);
+      ss.getSheetByName(WAVES_TAB).getRange(wave.row, 3, 1, 7).setValues([['Closed', wave.startedBy, wave.startedAt, user.name, new Date(), report.name, report.url]]);
       logStep(ss, user.name, 'Wave closed', loc, '', wave.id);
-      return out(Object.assign({ ok: true, report: report }, snapshot(ss, sh, user)));
+      const sent = mailReport(ss, report, loc);
+      return out(Object.assign({ ok: true, report: report.name, emailed: sent }, snapshot(ss, sh, user)));
     }
 
     if (req.action === 'startZone' || req.action === 'finishZone' || req.action === 'reopenZone') {
@@ -116,6 +120,7 @@ function handle(e) {
       const zs = ss.getSheetByName(ZONES_TAB);
 
       if (req.action === 'startZone') {
+        if (manager) return out({ ok: false, error: 'Managers do not count. A counter starts the zone.' });
         if (counting) return out({ ok: false, error: counting.zone + ' is still being counted. Finish it first.' });
         if (z && z.status === 'Finished') return out({ ok: false, error: zone + ' is already finished.' });
         zs.appendRow([wave.id, loc, zone, 'Counting', user.name, new Date(), '', '', '', '']);
@@ -139,6 +144,8 @@ function handle(e) {
     if (!key) return out({ ok: false, error: 'no key' });
     const row = findRow(sh, key);
     const old = row ? sh.getRange(row, 1, 1, COLS).getValues()[0] : null;
+
+    if (manager) return out({ ok: false, error: 'Managers do not count.' });
 
     if (req.action === 'save') {
       const d = req.row || {};
@@ -184,7 +191,9 @@ function snapshot(ss, sh, user) {
       }))
     } : null;
   });
-  return { user: pub(user), rows: readAll(sh, user, waves), waves: waves };
+  const reports = {};
+  if (user.role === 'Manager') user.locations.forEach(loc => { reports[loc] = lastReport(ss, loc); });
+  return { user: pub(user), rows: readAll(sh, user, waves), waves: waves, reports: reports };
 }
 
 function openWave(ss, loc) {
@@ -196,6 +205,17 @@ function openWave(ss, loc) {
     if (String(v[i][1]) === loc && String(v[i][2]) === 'Open') {
       return { row: i + 2, id: String(v[i][0]), startedBy: String(v[i][3]), startedAt: v[i][4] };
     }
+  }
+  return null;
+}
+
+function lastReport(ss, loc) {
+  const sh = ss.getSheetByName(WAVES_TAB);
+  const last = sh.getLastRow();
+  if (last < 2) return null;
+  const v = sh.getRange(2, 1, last - 1, 9).getValues();
+  for (let i = v.length - 1; i >= 0; i--) {
+    if (String(v[i][1]) === loc && String(v[i][2]) === 'Closed') return { wave: String(v[i][0]), closedAt: iso(v[i][6]), name: String(v[i][7]), url: String(v[i][8]) };
   }
   return null;
 }
@@ -266,7 +286,35 @@ function writeReport(ss, sh, wave, loc, closedBy) {
   rep.getRange(4, 1, 1, 7).setFontWeight('bold').setBackground('#000000').setFontColor('#ffffff');
   rep.getRange(head, 1, 1, width).setFontWeight('bold').setBackground('#000000').setFontColor('#ffffff');
   rep.setFrozenRows(0);
-  return name;
+  return { name: name, url: 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/edit#gid=' + rep.getSheetId(), wave: wave.id, lines: lines, head: head };
+}
+
+// Emails the closed wave's report to the shop's Managers: zone summary in the mail, every counted item as a CSV file.
+function mailReport(ss, report, loc) {
+  const to = users(ss).filter(u => u.role === 'Manager' && u.email && u.locations.indexOf(loc) >= 0).map(u => u.email);
+  if (!to.length) return [];
+  try {
+    const L = report.lines, h = report.head;
+    const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const zones = L.slice(4, h - 2);
+    const units = zones.reduce((s, r) => s + (Number(r[6]) || 0), 0), items = zones.reduce((s, r) => s + (Number(r[5]) || 0), 0);
+    const table = '<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px">' +
+      '<tr>' + L[3].map(c => '<th style="background:#000;color:#fff;padding:6px 10px;text-align:left">' + esc(c) + '</th>').join('') + '</tr>' +
+      zones.map(r => '<tr>' + r.slice(0, 7).map(c => '<td style="border-bottom:1px solid #ddd;padding:6px 10px">' + esc(c) + '</td>').join('') + '</tr>').join('') + '</table>';
+    const csv = L.slice(h - 1).map(r => r.slice(0, 10).map(c => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(',')).join('\n');
+    MailApp.sendEmail({
+      to: to.join(','),
+      subject: 'Stock count report: ' + loc + ', wave ' + report.wave,
+      htmlBody: '<p style="font-family:Arial,sans-serif;font-size:15px"><b>' + esc(loc) + ', wave ' + esc(report.wave) + '</b><br>' +
+        esc(L[1][0]) + '<br>' + items + ' items, ' + units + ' units counted.</p>' + table +
+        '<p style="font-family:Arial,sans-serif;font-size:14px">Every counted item is in the attached file. ' +
+        '<a href="' + report.url + '">Open the report in the sheet</a></p>',
+      attachments: [Utilities.newBlob(csv, 'text/csv', report.name.replace(/\s+/g, '_') + '.csv')]
+    });
+    return to;
+  } catch (e) {
+    return [];
+  }
 }
 
 function users(ss) {
@@ -275,13 +323,14 @@ function users(ss) {
   if (hit) return JSON.parse(hit);
   const sh = ss.getSheetByName(USERS_TAB);
   const last = sh.getLastRow();
-  const list = last < 2 ? [] : sh.getRange(2, 1, last - 1, 5).getValues()
+  const list = last < 2 ? [] : sh.getRange(2, 1, last - 1, 6).getValues()
     .filter(r => String(r[0]).trim() && String(r[3]).trim().toLowerCase() !== 'no')
     .map(r => ({
       name: String(r[0]).trim(),
       pin: String(r[1]).trim().padStart(4, '0'),
       locations: String(r[2]).split(',').map(x => x.trim()).filter(Boolean),
-      role: String(r[4]).trim().toLowerCase() === 'manager' ? 'Manager' : 'Counter'
+      role: String(r[4]).trim().toLowerCase() === 'manager' ? 'Manager' : 'Counter',
+      email: String(r[5] || '').trim()
     }));
   cache.put('users', JSON.stringify(list), 60); // re-read the Users tab at most once a minute
   return list;
