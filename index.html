@@ -283,7 +283,8 @@ const ahOf=n=>((String(n).match(/(\d+)\s*Ah/i)||[])[1]||'');
 const techOf=n=>((String(n).match(/\b(EFB|AGM)\b/i)||[])[1]||'').toUpperCase();
 const tyres=()=>items.filter(i=>i.c==='T');
 const uniq=a=>[...new Set(a.filter(Boolean))];
-const LISR=/^\d{2,3}(\/\d{2,3})?(ZR|[JKLMNPQRSTUHVWYZ])$/;
+const LISR=/^(\d{2,3}(\/\d{2,3})?(ZR|[JKLMNPQRSTUHVWYZ])|\d{1,2}PR)$/;
+const TRUCK=/^(\d{1,4}(\.\d{1,2})?(\/\d{2})?|\d{2}X\d{1,2}(\.\d{1,2})?)[R-]\d{2}(\.5)?C?$/;
 function openAdd(){for(const k in W)delete W[k];wStep=0;STEPS=kind==='B'?BSTEPS:TSTEPS;W.size=$('q').value.trim().toUpperCase();W.size=(kind==='B'?bats():tyres()).some(i=>i.sz===W.size)?W.size:'';$('find').hidden=true;$('add').hidden=false;drawW();window.scrollTo(0,0)}
 function closeAdd(){$('add').hidden=true;$('find').hidden=false}
 function go(n){wStep=Math.max(0,Math.min(STEPS.length-1,n));drawW();window.scrollTo(0,0)}
@@ -350,6 +351,14 @@ function drawW(){
     };
   }
   else if(s==='size'){
+    if(W.truck){
+      b.innerHTML=`<h3>Type the truck or bus size</h3><p class="hint">Exactly as on the tyre. Examples: <b>1000R20</b>, <b>10.00R20</b>, <b>315/80R22.5</b>, <b>12R22.5</b>, <b>7.50R16</b></p><input id="tS" autocomplete="off" autocapitalize="characters" value="${esc(W.tS||'')}"><p class="err" id="tErr"></p><button class="next" id="tNext">Next</button><button class="link" id="tBack">Back to the size list</button>`;
+      $('tBack').onclick=()=>{W.truck=false;drawW()};
+      $('tNext').onclick=()=>{const v=$('tS').value.trim().toUpperCase().replace(/\s+/g,'');W.tS=v;
+        if(!TRUCK.test(v)){$('tErr').textContent='This does not look like a tyre size. Check the tyre and type it again.';return}
+        W.size=v;go(1)};
+      return;
+    }
     if(W.manual){
       b.innerHTML=`<h3>Type the size from the tyre</h3><p class="hint">Example: <b>205/55R16</b> \u2192 205, 55, 16</p>
       <div class="three"><label>Width<input id="mW" inputmode="numeric" maxlength="3" placeholder="205" value="${esc(W.mW||'')}"></label><label>Ratio<input id="mR" inputmode="numeric" maxlength="2" placeholder="55" value="${esc(W.mR||'')}"></label><label>Rim<input id="mRim" inputmode="numeric" maxlength="2" placeholder="16" value="${esc(W.mRim||'')}"></label></div>
@@ -365,13 +374,14 @@ function drawW(){
         W.size=(r?`${w}/${r}R${rim}`:`${w}R${rim}`)+(W.mC?'C':'');go(1)};
       return;
     }
-    b.innerHTML=`<h3>What size is on the tyre?</h3><p class="hint">Type only the numbers. Example: 205/55R16 \u2192 <b>2055516</b></p><input id="wq" inputmode="numeric" autocomplete="off" placeholder="2055516" value="${esc(W.sq||'')}"><div class="grid" id="wl"></div><button class="link" id="mOpen">My size is not in this list</button>`;
+    b.innerHTML=`<h3>What size is on the tyre?</h3><p class="hint">Type only the numbers. Example: 205/55R16 \u2192 <b>2055516</b></p><input id="wq" inputmode="numeric" autocomplete="off" placeholder="2055516" value="${esc(W.sq||'')}"><div class="grid" id="wl"></div><button class="link" id="mOpen">My size is not in this list</button><button class="link" id="tOpen">Truck or bus tyre (like 1000R20)</button>`;
     const all=uniq(tyres().map(i=>i.sz)).sort();
     const paint=()=>{const t=norm($('wq').value);W.sq=$('wq').value;const m=t?all.filter(z=>norm(z).replace('r','').includes(t.replace('r',''))||norm(z).includes(t)):[];
       $('wl').innerHTML=t?(m.slice(0,30).map(z=>`<button class="chip" data-z="${esc(z)}" aria-pressed="${W.size===z}">${esc(z)}</button>`).join('')||'<p class="hint">No size like this in the list.</p>'):(W.size?`<button class="chip" data-z="${esc(W.size)}" aria-pressed="true">${esc(W.size)}</button>`:'')};
     $('wq').oninput=paint;paint();
     $('wl').onclick=e=>{const x=e.target.closest('button');if(!x)return;W.size=x.dataset.z;go(1)};
     $('mOpen').onclick=()=>{W.manual=true;drawW()};
+    $('tOpen').onclick=()=>{W.truck=true;drawW()};
   }
   else if(s==='brand'){
     const all=uniq(tyres().map(i=>i.brand)).sort((a,c)=>a.localeCompare(c));
@@ -398,9 +408,9 @@ function drawW(){
   }
   else if(s==='lisr'){
     const known=uniq(tyres().filter(i=>i.sz===W.size).map(i=>i.ls).filter(x=>LISR.test(x||''))).sort();
-    b.innerHTML=`<h3>Load and speed code</h3><p class="hint">Right after the size on the tyre. Numbers + letter. Example: 205/55R16 <b>91V</b></p><div class="grid" id="ll">${known.map(x=>`<button class="chip" data-l="${esc(x)}" aria-pressed="${W.lisr===x}">${esc(x)}</button>`).join('')}</div><input id="lq" autocomplete="off" autocapitalize="characters" placeholder="Or type it, e.g. 91V" value="${esc(W.lisr||'')}"><p class="err" id="lErr"></p><button class="next" id="lNext">Next</button>`;
+    b.innerHTML=`<h3>Load and speed code</h3><p class="hint">Right after the size on the tyre. Numbers + letter. Example: 205/55R16 <b>91V</b>. Truck tyres: <b>146/143K</b> or ply rating like <b>16PR</b>.</p><div class="grid" id="ll">${known.map(x=>`<button class="chip" data-l="${esc(x)}" aria-pressed="${W.lisr===x}">${esc(x)}</button>`).join('')}</div><input id="lq" autocomplete="off" autocapitalize="characters" placeholder="Or type it, e.g. 91V" value="${esc(W.lisr||'')}"><p class="err" id="lErr"></p><button class="next" id="lNext">Next</button>`;
     $('ll').onclick=e=>{const x=e.target.closest('button');if(!x)return;W.lisr=x.dataset.l;go(4)};
-    $('lNext').onclick=()=>{const v=$('lq').value.trim().toUpperCase().replace(/\s+/g,'');if(!LISR.test(v)){$('lErr').textContent='Write numbers then a letter, like 91V or 104/101R.';return}W.lisr=v;go(4)};
+    $('lNext').onclick=()=>{const v=$('lq').value.trim().toUpperCase().replace(/\s+/g,'');if(!LISR.test(v)){$('lErr').textContent='Write numbers then the speed letter, like 91V or 146/143K. Truck tyre with only PR? Write it like 16PR.';return}W.lisr=v;go(4)};
   }
   else if(s==='year'){
     const y=new Date().getFullYear();const ys=[y,y-1,y-2,y-3,y-4].map(String);
