@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>mathyo tyres stock count</title>
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Stock count">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0a0a);--ink:light-dark(#000,#fff);--mute:light-dark(#5c5c5c,#a3a3a3);--line:light-dark(#d9d9d9,#2e2e2e);--card:light-dark(#f2f2f2,#171717);--g:var(--ink);--on:var(--bg);--gd:var(--ink);--mist:light-dark(#f2f2f2,#171717);--red:var(--ink)}
+.logo{display:block;height:60px;width:auto;margin:0 auto;filter:invert(1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Space Grotesk",Inter,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:52px}
+input{font-size:18px;border:2px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--bg);width:100%;min-height:54px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+main{max-width:640px;margin:0 auto;padding:0 14px 120px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:#000;color:#fff;padding:18px 14px 16px;color-scheme:dark}
+.brand{text-align:center;margin-bottom:14px}
+header .in{max-width:640px;margin:0 auto}
+header h1{margin:8px 0 0;font-size:15px;line-height:1.1;font-weight:500;color:#bdbdbd;font-family:Inter,sans-serif}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;background:#262626;padding:5px;border-radius:16px}
+.seg button{background:transparent;color:#fff;font-weight:700;font-size:17px}
+.seg button[aria-pressed=true]{background:#fff;color:#000}
+header :focus-visible{outline-color:#fff}
+.who{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px}
+.who input{min-height:44px;padding:8px 12px;font-size:16px;border:0;color:#000;background:#fff}
+.who label{flex:none;font-weight:600}
+</style>
+<header><div class="in">
+  <div class="brand"><img class="logo" src="logo.png" alt="mathyo tyres"><h1>Stock count</h1></div>
+  <div class="seg" id="locs" role="group" aria-label="Where are you counting?">
+    <button data-l="Al Quoz" aria-pressed="false">Al Quoz</button>
+    <button data-l="DIP" aria-pressed="false">DIP</button>
+  </div>
+  <div class="who"><label for="who">Your name</label><input id="who" autocomplete="name" placeholder="Type your name"></div>
+</div></header>
+
+<style>
+.step{font-weight:700;font-size:14px;color:var(--mute);margin:22px 0 8px}
+#status{color:var(--mute);font-size:15px;margin:8px 2px 0}
+#results{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+#results button{width:100%;text-align:start;background:var(--card);padding:12px 14px;display:grid;gap:2px}
+#results b{font-size:17px}
+#results small{color:var(--mute);font-size:14px}
+.tag{display:inline-block;background:var(--mist);color:var(--gd);font-weight:700;font-size:13px;border-radius:8px;padding:1px 8px;margin-inline-start:6px}
+</style>
+<main>
+<section id="find">
+  <div class="step">1 · Find the tyre or battery</div>
+  <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Size or brand, e.g. 205 55 16 michelin" aria-label="Search products">
+  <div id="status">Loading product list…</div>
+  <ul id="results"></ul>
+  <button class="addnew" id="addBtn">Tyre not in the list? Add it</button>
+</section>
+
+<style>
+.addnew{width:100%;margin-top:14px;background:var(--bg);border:2px dashed var(--ink);font-weight:700;font-size:17px}
+#add{margin-top:18px}
+.whead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#wStep{font-weight:700;font-size:14px;color:var(--mute)}
+#wSum{background:var(--card);border-radius:12px;padding:8px 12px;font-weight:700;font-size:15px;margin:8px 0 0}
+#wBody h3{font-family:"Space Grotesk",sans-serif;font-size:22px;line-height:1.15;margin:16px 0 4px}
+.hint{color:var(--mute);font-size:15px;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:10px}
+.grid .chip{min-width:0;font-size:17px;padding:0 8px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.three label{font-size:14px;font-weight:700;display:grid;gap:4px}
+.three input{text-align:center;font-size:22px;font-weight:700}
+.err{color:var(--ink);font-weight:700;margin:10px 0 0;min-height:1em}
+.err:not(:empty)::before{content:"! "}
+.next{width:100%;background:var(--ink);color:var(--bg);font-size:20px;font-weight:700;min-height:60px;margin-top:14px}
+#wBody .link{display:block;margin:12px auto 0;text-decoration:underline}
+.pickrow{width:100%;text-align:start;background:var(--card);padding:12px 14px;display:grid;gap:2px}
+.pickrow small{color:var(--mute);font-size:14px}
+.bigname{font-family:"Space Grotesk",sans-serif;font-size:24px;font-weight:700;line-height:1.2;border:3px solid var(--ink);border-radius:14px;padding:14px;margin:10px 0}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0;font-size:17px}
+.facts dt{color:var(--mute)}.facts dd{margin:0;font-weight:700}
+.newtag{display:inline-block;border:2px solid var(--ink);font-weight:700;font-size:12px;border-radius:6px;padding:0 6px;margin-inline-start:6px}
+</style>
+<section id="add" hidden>
+  <div class="whead"><button class="link" id="wBack">Cancel</button><span id="wStep"></span></div>
+  <div id="wSum" hidden></div>
+  <div id="wBody"></div>
+</section>
+
+<style>
+#pick{background:var(--mist);border-radius:20px;padding:16px;margin-top:18px}
+#pName{font-size:22px;line-height:1.15;margin:0}
+#pRef{color:var(--mute);font-size:14px;margin:4px 0 0}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:var(--bg);border:2px solid var(--line);font-weight:700;font-size:19px;padding:0 20px;min-width:96px}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.qty{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;gap:8px}
+.qty button{background:var(--bg);border:2px solid var(--line);font-size:32px;font-weight:700;min-height:68px}
+.qty input{text-align:center;font-size:34px;font-weight:700;font-family:"Space Grotesk",sans-serif;min-height:68px}
+#warn{background:var(--bg);border:2px solid var(--ink);font-weight:600;border-radius:12px;padding:10px 12px;font-size:15px;margin-top:12px}
+#save{width:100%;background:var(--ink);color:var(--bg);font-size:21px;font-weight:700;min-height:64px;margin-top:18px}
+#save:disabled{opacity:.45}
+.link{background:none;color:var(--gd);font-weight:700;min-height:44px;padding:0 4px;font-size:15px}
+.zones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.zones .chip{min-width:0;font-size:17px;padding:0 8px;min-height:56px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+</style>
+<section id="pick" hidden>
+  <div class="top"><div><h2 id="pName"></h2><p id="pRef"></p></div><button class="link" id="change">Change</button></div>
+  <div class="step">2 · Year</div>
+  <div class="row" id="years"></div>
+  <div class="step">3 · How many?</div>
+  <div class="qty"><button id="minus" aria-label="One less">−</button><input id="qty" type="number" inputmode="numeric" min="0" value="1" aria-label="Quantity"><button id="plus" aria-label="One more">+</button></div>
+  <div class="step">4 · Zone</div>
+  <div class="zones" id="zones"></div>
+  <div id="warn" hidden></div>
+  <button id="save">Save</button>
+</section>
+
+<style>
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:14px 18px;border-radius:14px;font-weight:600;max-width:92vw;z-index:9;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+#toast.err{background:var(--bg);color:var(--ink);border:3px solid var(--ink)}
+.listhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:34px;border-top:2px solid var(--line);padding-top:14px}
+.listhead h2{margin:0;font-size:22px}
+#sum{color:var(--mute);font-size:15px}
+#done{list-style:none;padding:0;margin:10px 0 0}
+#done li{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+#done .n{font-family:"Space Grotesk",sans-serif;font-size:26px;font-weight:700;text-align:center;background:var(--mist);color:var(--gd);border-radius:12px;padding:6px 0}
+#done .t{font-size:15px;line-height:1.3}
+#done .t small{display:block;color:var(--mute);font-size:13px}
+#done .del{background:none;color:var(--ink);text-decoration:underline;font-size:14px;font-weight:700;min-height:44px;padding:0 8px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.tools button{background:var(--card);font-weight:700;font-size:15px;padding:0 16px;min-height:46px}
+#offline{background:var(--bg);border:2px solid var(--ink);border-radius:12px;padding:12px;font-size:15px;margin-top:14px}
+</style>
+<section>
+  <div class="listhead"><h2 id="listTitle">Counted here</h2><span id="sum"></span></div>
+  <div id="offline" hidden></div>
+  <ul id="done"></ul>
+  <div class="tools"><button id="copy">Copy all counts (CSV)</button><button id="more" hidden>Show all</button></div>
+</section>
+</main>
+<style>
+#pinBox{position:fixed;inset:0;background:#000;color:#fff;z-index:20;display:grid;place-items:center;padding:24px;color-scheme:dark}
+#pinBox form{width:100%;max-width:340px;text-align:center}
+#pinBox h2{font-size:22px;margin:22px 0 14px}
+#pinBox input{text-align:center;font-size:28px;letter-spacing:.3em;background:#fff;color:#000;border:0}
+#pinBox button{width:100%;margin-top:12px;background:#fff;color:#000;font-weight:700;font-size:20px;min-height:58px}
+#pinErr{min-height:1.4em;margin:12px 0 0;font-weight:600}
+</style>
+<div id="pinBox" hidden><form id="pinForm"><img class="logo" src="logo.png" alt="mathyo tyres"><h2>Enter team PIN</h2><input id="pin" type="password" inputmode="numeric" autocomplete="off" aria-label="Team PIN"><p id="pinErr"></p><button id="pinGo">Open</button></form></div>
+<div id="toast" role="status" hidden></div>
+
+<script src="config.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'');
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+const SIX=['Zone A','Zone B','Zone C - Lower','Zone C - Upper','Zone D - Lower','Zone D - Upper'];
+const ZONES={'Al Quoz':SIX,'DIP':['Zone A']};
+let zone='';
+const paintZ=()=>{for(const c of $('zones').children)c.setAttribute('aria-pressed',c.dataset.z===zone)};
+function drawZ(){const zs=ZONES[loc]||[],saved=ls.get('mt_zone_'+loc);zone=zs.length===1?zs[0]:(zs.includes(saved)?saved:'');$('zones').innerHTML=zs.length?zs.map(z=>`<button class="chip" data-z="${z}" aria-pressed="false">${z}</button>`).join(''):'<span style="color:var(--mute)">Choose a location at the top first</span>';paintZ()}
+$('zones').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;zone=b.dataset.z;ls.set('mt_zone_'+loc,zone);paintZ();refresh()});
+let items=[],sel=null,year=null,loc=ZONES[ls.get('mt_loc')]?ls.get('mt_loc'):'',db=null,rows=new Map(),showAll=false,saving=false;
+
+/* location + name */
+function setLoc(l){loc=l;ls.set('mt_loc',l);drawZ();for(const b of $('locs').children)b.setAttribute('aria-pressed',b.dataset.l===l);$('listTitle').textContent=l?'Counted at '+l:'Counted here';renderDone();refresh()}
+$('locs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setLoc(b.dataset.l)});
+$('who').value=ls.get('mt_name')||'';
+$('who').addEventListener('input',()=>{ls.set('mt_name',$('who').value.trim());refresh()});
+setLoc(loc);
+
+/* products */
+fetch('products.json').then(async r=>{
+  const rd=r.body.getReader();const parts=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('status').textContent='Loading product list… '+Math.round(got/1024)+' KB'}
+  const txt=new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+  items=JSON.parse(txt).map(([c,name,ref,brand,size,vars,pattern])=>({c,name,ref,brand,vars,pattern:pattern||'',sz:name.split(' ')[0],ls:name.split(' ')[1]||'',key:norm(name)+' '+norm(size)+' '+norm(ref)+' '+name.toLowerCase()}));
+  $('status').textContent=items.length.toLocaleString()+' products ready. Type a size or brand.';
+  if($('q').value)search();
+}).catch(()=>{$('status').textContent='Could not load the product list. Pull down to reload the page.'});
+
+function search(){
+  const toks=$('q').value.toLowerCase().split(/\s+/).map(norm).filter(Boolean);
+  const ul=$('results');
+  if(!toks.length){ul.innerHTML='';if(items.length)$('status').textContent=items.length.toLocaleString()+' products ready. Type a size or brand.';return}
+  const hit=[];let n=0;
+  for(const it of items){if(toks.every(t=>it.key.includes(t))){n++;if(hit.length<40)hit.push(it)}}
+  $('status').textContent=n?(n>40?n+' found. Showing 40 – type more to narrow down.':n+' found. Tap one.'):'Nothing found. Check the size, or tap “Tyre not in the list? Add it” below.';
+  ul.innerHTML=hit.map(it=>`<li><button data-r="${esc(it.ref)}"><b>${esc(it.name)}${it.c==='B'?'<span class="tag">Battery</span>':''}</b><small>${esc(it.ref)} · ${it.vars.map(v=>esc(v[0])).join(', ')}</small></button></li>`).join('');
+}
+$('q').addEventListener('input',search);
+$('results').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const it=items.find(x=>x.ref===b.dataset.r);if(it)choose(it)});
+
+function choose(it){
+  sel=it;year=it.vars.length===1?it.vars[0]:null;
+  $('pName').textContent=it.name;$('pRef').textContent=it.isNew?'NEW tyre – office will add it to the product list':it.ref;
+  $('years').innerHTML=it.vars.map((v,i)=>`<button class="chip" data-i="${i}" aria-pressed="${year===v}">${esc(v[0])}${v[2]?' (new)':''}</button>`).join('');
+  $('qty').value=1;paintZ();
+  $('find').hidden=true;$('pick').hidden=false;window.scrollTo(0,0);refresh();
+}
+$('years').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;year=sel.vars[+b.dataset.i];for(const c of $('years').children)c.setAttribute('aria-pressed',c===b);refresh()});
+$('change').addEventListener('click',back);
+function back(){sel=null;year=null;$('pick').hidden=true;$('find').hidden=false;$('q').focus()}
+const qv=()=>Math.max(0,parseInt($('qty').value,10)||0);
+$('minus').addEventListener('click',()=>{$('qty').value=Math.max(0,qv()-1)});
+$('plus').addEventListener('click',()=>{$('qty').value=qv()+1});
+$('qty').addEventListener('focus',()=>$('qty').select());
+
+const idOf=(vref,l,z)=>(vref+'__'+l+'__'+z).replace(/[^A-Za-z0-9_-]/g,'_');
+function refresh(){
+  const b=$('save');
+  if(!sel){return}
+  const need=!loc?'Choose Al Quoz or DIP at the top':!$('who').value.trim()?'Type your name at the top':!year?'Choose the year':!zone?'Choose the zone':'';
+  b.disabled=!!need||!db||saving;b.textContent=need||(!db?'Saving not available':'Save');
+  const w=$('warn');const old=year&&loc&&zone&&rows.get(idOf(year[1],loc,zone));
+  if(old){w.hidden=false;w.textContent=`Already counted in ${zone}: ${old.qty} pcs by ${old.by||'someone'}. Saving will replace it.`}else w.hidden=true;
+}
+$('save').addEventListener('click',async()=>{
+  if(!sel||!year||!loc||!zone||!db||saving)return;
+  const by=$('who').value.trim();if(!by)return;
+  const nw=sel.isNew?'NEW product':year[2]==='new'?'NEW year':'';
+  const d={cat:(sel.c==='B'?'Battery':'Tyre')+(nw?' ('+nw+')':''),isNew:nw,product:sel.name,ref:sel.ref,variant:year[0],vref:year[1],qty:qv(),loc,zone,by,at:new Date().toISOString()};
+  saving=true;refresh();
+  try{await db.doc('stock/'+idOf(d.vref,loc,zone)).set(d);toast(`Saved: ${d.qty} × ${d.product} (${d.variant}) in ${zone}`);$('q').value='';search();back()}
+  catch(e){if(e.message==='bad pin'){db=null;askPin('PIN changed. Type the new team PIN.')}toast('Not saved. Check internet and try again.',1)}
+  saving=false;refresh();
+});
+
+let tt;function toast(m,err){const t=$('toast');t.textContent=m;t.className=err?'err':'';t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3200)}
+
+/* add a missing tyre, step by step */
+const STEPS=['size','brand','pattern','lisr','year','check'];const W={};let wStep=0;
+const tyres=()=>items.filter(i=>i.c==='T');
+const uniq=a=>[...new Set(a.filter(Boolean))];
+const LISR=/^\d{2,3}(\/\d{2,3})?(ZR|[JKLMNPQRSTUHVWYZ])$/;
+function openAdd(){for(const k in W)delete W[k];wStep=0;W.size=$('q').value.trim().toUpperCase();W.size=tyres().some(i=>i.sz===W.size)?W.size:'';$('find').hidden=true;$('add').hidden=false;drawW();window.scrollTo(0,0)}
+function closeAdd(){$('add').hidden=true;$('find').hidden=false}
+function go(n){wStep=Math.max(0,Math.min(STEPS.length-1,n));drawW();window.scrollTo(0,0)}
+function sum(){const p=[W.size,W.lisr,W.brand,W.pattern].filter(Boolean);return p.length?p.map(esc).join(' '):''}
+function drawW(){
+  const s=STEPS[wStep],b=$('wBody');$('wStep').textContent=`Step ${wStep+1} of ${STEPS.length}`;$('wBack').textContent=wStep?'\u2039 Back':'Cancel';
+  $('wSum').innerHTML=sum();$('wSum').hidden=!sum();
+  if(s==='size'){
+    if(W.manual){
+      b.innerHTML=`<h3>Type the size from the tyre</h3><p class="hint">Example: <b>205/55R16</b> \u2192 205, 55, 16</p>
+      <div class="three"><label>Width<input id="mW" inputmode="numeric" maxlength="3" placeholder="205" value="${esc(W.mW||'')}"></label><label>Ratio<input id="mR" inputmode="numeric" maxlength="2" placeholder="55" value="${esc(W.mR||'')}"></label><label>Rim<input id="mRim" inputmode="numeric" maxlength="2" placeholder="16" value="${esc(W.mRim||'')}"></label></div>
+      <p class="hint">No ratio on the tyre (like 195R14C)? Leave Ratio empty.</p>
+      <h3>Is there a C after the size? (van tyre)</h3><div class="row" id="mC"><button class="chip" data-c="0" aria-pressed="${W.mC===false}">No</button><button class="chip" data-c="1" aria-pressed="${W.mC===true}">Yes, C</button></div>
+      <p class="err" id="mErr"></p><button class="next" id="mNext">Next</button><button class="link" id="mList">Back to the size list</button>`;
+      $('mC').onclick=e=>{const x=e.target.closest('button');if(!x)return;W.mW=$('mW').value;W.mR=$('mR').value;W.mRim=$('mRim').value;W.mC=x.dataset.c==='1';drawW()};
+      $('mList').onclick=()=>{W.manual=false;drawW()};
+      $('mNext').onclick=()=>{
+        const w=$('mW').value.trim(),r=$('mR').value.trim(),rim=$('mRim').value.trim();Object.assign(W,{mW:w,mR:r,mRim:rim});
+        let e='';if(!/^\d{3}$/.test(w)||+w<125||+w>355)e='Width must be 3 numbers, like 205.';else if(r&&(!/^\d{2}$/.test(r)||+r<25||+r>90))e='Ratio must be 2 numbers, like 55.';else if(!/^\d{2}$/.test(rim)||+rim<12||+rim>24)e='Rim must be 2 numbers, like 16.';else if(W.mC===undefined)e='Tap No or Yes, C.';else if(!r&&!W.mC)e='A size with no ratio is a van tyre: choose Yes, C.';
+        if(e){$('mErr').textContent=e;return}
+        W.size=(r?`${w}/${r}R${rim}`:`${w}R${rim}`)+(W.mC?'C':'');go(1)};
+      return;
+    }
+    b.innerHTML=`<h3>What size is on the tyre?</h3><p class="hint">Type only the numbers. Example: 205/55R16 \u2192 <b>2055516</b></p><input id="wq" inputmode="numeric" autocomplete="off" placeholder="2055516" value="${esc(W.sq||'')}"><div class="grid" id="wl"></div><button class="link" id="mOpen">My size is not in this list</button>`;
+    const all=uniq(tyres().map(i=>i.sz)).sort();
+    const paint=()=>{const t=norm($('wq').value);W.sq=$('wq').value;const m=t?all.filter(z=>norm(z).replace('r','').includes(t.replace('r',''))||norm(z).includes(t)):[];
+      $('wl').innerHTML=t?(m.slice(0,30).map(z=>`<button class="chip" data-z="${esc(z)}" aria-pressed="${W.size===z}">${esc(z)}</button>`).join('')||'<p class="hint">No size like this in the list.</p>'):(W.size?`<button class="chip" data-z="${esc(W.size)}" aria-pressed="true">${esc(W.size)}</button>`:'')};
+    $('wq').oninput=paint;paint();
+    $('wl').onclick=e=>{const x=e.target.closest('button');if(!x)return;W.size=x.dataset.z;go(1)};
+    $('mOpen').onclick=()=>{W.manual=true;drawW()};
+  }
+  else if(s==='brand'){
+    const all=uniq(tyres().map(i=>i.brand)).sort((a,c)=>a.localeCompare(c));
+    if(W.otherBrand){
+      b.innerHTML=`<h3>Type the brand name</h3><p class="hint">Write it exactly as on the tyre. Example: Michelin</p><input id="ob" autocomplete="off" value="${esc(W.brand||'')}"><p class="err" id="obErr"></p><button class="next" id="obNext">Next</button><button class="link" id="obList">Back to the brand list</button>`;
+      $('obList').onclick=()=>{W.otherBrand=false;drawW()};
+      $('obNext').onclick=()=>{const v=$('ob').value.trim().replace(/\s+/g,' ');if(v.length<2||!/[a-z]/i.test(v)){$('obErr').textContent='Type the brand name (at least 2 letters).';return}
+        const same=all.find(x=>norm(x)===norm(v));W.brand=same||v;go(2)};
+      return;
+    }
+    b.innerHTML=`<h3>Which brand?</h3><input id="bq" autocomplete="off" placeholder="Type to filter, e.g. mich"><div class="grid" id="bl"></div><button class="link" id="obOpen">Brand is not in this list</button>`;
+    const paint=()=>{const t=norm($('bq').value);$('bl').innerHTML=all.filter(x=>!t||norm(x).includes(t)).map(x=>`<button class="chip" data-b="${esc(x)}" aria-pressed="${W.brand===x}">${esc(x)}</button>`).join('')};
+    $('bq').oninput=paint;paint();
+    $('bl').onclick=e=>{const x=e.target.closest('button');if(!x)return;W.brand=x.dataset.b;go(2)};
+    $('obOpen').onclick=()=>{W.otherBrand=true;W.brand='';drawW()};
+  }
+  else if(s==='pattern'){
+    const known=uniq(tyres().filter(i=>norm(i.brand)===norm(W.brand)).map(i=>i.pattern)).sort((a,c)=>a.localeCompare(c));
+    b.innerHTML=`<h3>Which model? (tyre name)</h3><p class="hint">The big name on the side of the tyre, after ${esc(W.brand)}. Example: Primacy 4</p><input id="pq" autocomplete="off" value="${esc(W.pattern||'')}"><div class="grid" id="pl"></div><p class="err" id="pErr"></p><button class="next" id="pNext">Next</button>`;
+    const paint=()=>{const t=norm($('pq').value);const m=known.filter(x=>!t||norm(x).includes(t));$('pl').innerHTML=m.length?('<p class="hint" style="grid-column:1/-1">Tap it if it is one of these:</p>'+m.slice(0,30).map(x=>`<button class="chip" data-p="${esc(x)}">${esc(x)}</button>`).join('')):''};
+    $('pq').oninput=paint;paint();
+    $('pl').onclick=e=>{const x=e.target.closest('button');if(!x)return;W.pattern=x.dataset.p;go(3)};
+    $('pNext').onclick=()=>{const v=$('pq').value.trim().replace(/\s+/g,' ');if(v.length<2){$('pErr').textContent='Type the model name (at least 2 letters or numbers).';return}const same=known.find(x=>norm(x)===norm(v));W.pattern=same||v;go(3)};
+  }
+  else if(s==='lisr'){
+    const known=uniq(tyres().filter(i=>i.sz===W.size).map(i=>i.ls).filter(x=>LISR.test(x||''))).sort();
+    b.innerHTML=`<h3>Load and speed code</h3><p class="hint">Right after the size on the tyre. Numbers + letter. Example: 205/55R16 <b>91V</b></p><div class="grid" id="ll">${known.map(x=>`<button class="chip" data-l="${esc(x)}" aria-pressed="${W.lisr===x}">${esc(x)}</button>`).join('')}</div><input id="lq" autocomplete="off" autocapitalize="characters" placeholder="Or type it, e.g. 91V" value="${esc(W.lisr||'')}"><p class="err" id="lErr"></p><button class="next" id="lNext">Next</button>`;
+    $('ll').onclick=e=>{const x=e.target.closest('button');if(!x)return;W.lisr=x.dataset.l;go(4)};
+    $('lNext').onclick=()=>{const v=$('lq').value.trim().toUpperCase().replace(/\s+/g,'');if(!LISR.test(v)){$('lErr').textContent='Write numbers then a letter, like 91V or 104/101R.';return}W.lisr=v;go(4)};
+  }
+  else if(s==='year'){
+    const y=new Date().getFullYear();const ys=[y,y-1,y-2,y-3,y-4].map(String);
+    b.innerHTML=`<h3>Which year was it made?</h3><p class="hint">Find <b>DOT</b> on the tyre. The last 4 numbers are week + year. Example: <b>2425</b> = year 2025.</p><div class="grid" id="yl">${ys.map(x=>`<button class="chip" data-y="${x}" aria-pressed="${W.year===x}">${x}</button>`).join('')}</div>`;
+    $('yl').onclick=e=>{const x=e.target.closest('button');if(!x)return;W.year=x.dataset.y;go(5)};
+  }
+  else{
+    const name=`${W.size} ${W.lisr} ${W.brand} ${W.pattern}`;
+    const same=tyres().filter(i=>i.sz===W.size&&norm(i.brand)===norm(W.brand)&&norm(i.pattern)===norm(W.pattern));
+    const exact=same.find(i=>i.ls===W.lisr)||null;
+    if(same.length&&!W.forceNew){
+      b.innerHTML=`<h3>This tyre is already in the list</h3><p class="hint">Use the one from the list. It keeps the stock correct.</p><div class="grid" id="dl" style="grid-template-columns:1fr">${(exact?[exact]:same).map(i=>`<button class="pickrow" data-r="${esc(i.ref)}"><b>${esc(i.name)}</b><small>${esc(i.ref)}</small></button>`).join('')}</div><button class="link" id="dNo">No, my tyre is different</button>`;
+      $('dl').onclick=e=>{const x=e.target.closest('button');if(!x)return;const it=items.find(i=>i.ref===x.dataset.r);if(it)useExisting(it)};
+      $('dNo').onclick=()=>{W.forceNew=true;drawW()};
+      return;
+    }
+    b.innerHTML=`<h3>Check with the tyre</h3><p class="hint">Is everything the same as on the tyre?</p><div class="bigname">${esc(name)}</div><dl class="facts"><dt>Size</dt><dd>${esc(W.size)}</dd><dt>Load / speed</dt><dd>${esc(W.lisr)}</dd><dt>Brand</dt><dd>${esc(W.brand)}</dd><dt>Model</dt><dd>${esc(W.pattern)}</dd><dt>Year</dt><dd>${esc(W.year)}</dd></dl><button class="next" id="cYes">Yes, all correct</button><button class="link" id="cNo">Something is wrong \u2013 start again</button>`;
+    $('cNo').onclick=()=>{for(const k in W)delete W[k];go(0)};
+    $('cYes').onclick=()=>{
+      const ref='NEW-'+(W.size+'-'+W.lisr+'-'+W.brand+'-'+W.pattern).toUpperCase().replace(/[^A-Z0-9]+/g,'').slice(0,48);
+      const it={c:'T',name,ref,brand:W.brand,pattern:W.pattern,sz:W.size,ls:W.lisr,isNew:true,vars:[[W.year,ref+'-'+W.year.slice(-2),'new']],key:''};
+      closeAdd();choose(it);
+    };
+  }
+}
+function useExisting(it){
+  let v=it.vars.find(x=>x[0]===W.year);let use=it;
+  if(!v){v=[W.year,it.ref+'-'+W.year.slice(-2),'new'];use=Object.assign({},it,{vars:[...it.vars,v]})}
+  closeAdd();choose(use);year=v;for(const c of $('years').children)c.setAttribute('aria-pressed',use.vars[+c.dataset.i]===v);refresh();
+}
+$('addBtn').addEventListener('click',openAdd);
+$('wBack').addEventListener('click',()=>{if(!wStep){closeAdd();return}if(STEPS[wStep]==='check')W.forceNew=false;go(wStep-1)});
+
+/* saved list */
+function renderDone(){
+  const all=[...rows.entries()].filter(([,r])=>!loc||r.loc===loc).sort((a,b)=>String(b[1].at).localeCompare(String(a[1].at)));
+  const pcs=all.reduce((s,[,r])=>s+(+r.qty||0),0);
+  $('sum').textContent=all.length?`${all.length} items · ${pcs} pcs`:'';
+  const list=showAll?all:all.slice(0,30);$('more').hidden=all.length<=30||showAll;
+  $('done').innerHTML=list.length?list.map(([id,r])=>`<li><span class="n">${esc(r.qty)}</span><span class="t">${esc(r.product)} · ${esc(r.variant)}${r.isNew?'<span class="newtag">'+esc(r.isNew)+'</span>':''}<small>${r.zone?esc(r.zone)+' · ':''}${esc(r.by)} · ${esc(new Date(r.at).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</small></span><button class="del" data-id="${esc(id)}">Delete</button></li>`).join(''):`<li style="display:block;color:var(--mute)">${db?'Nothing counted here yet.':'Connecting…'}</li>`;
+}
+$('more').addEventListener('click',()=>{showAll=true;renderDone()});
+$('done').addEventListener('click',async e=>{
+  const b=e.target.closest('.del');if(!b||!db)return;
+  if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again';setTimeout(()=>{if(b.isConnected){b.dataset.sure='';b.textContent='Delete'}},3000);return}
+  try{await db.doc('stock/'+b.dataset.id).delete();toast('Deleted')}catch(err){toast('Could not delete.',1)}
+});
+$('copy').addEventListener('click',async()=>{
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const h=['Location','Category','Product','Internal Reference','Year','Variant Reference','Quantity','Zone','Counted by','Counted at'];
+  const lines=[h.map(q).join(',')].concat([...rows.values()].sort((a,b)=>(a.loc+(a.zone||'')+a.product).localeCompare(b.loc+(b.zone||'')+b.product)).map(r=>[r.loc,r.cat,r.product,r.ref,r.variant,r.vref,r.qty,r.zone,r.by,r.at].map(q).join(',')));
+  try{await navigator.clipboard.writeText(lines.join('\n'));toast(`Copied ${rows.size} rows. Paste into Google Sheets.`)}catch(e){toast('Copy was blocked by the browser.',1)}
+});
+renderDone();
+
+/* google sheet backend */
+const API=(window.MT_API||'').trim();let pin=ls.get('mt_pin')||'',pollT=null,pulling=false;
+async function call(action,data){
+  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action,pin},data||{}))});
+  const j=await r.json();if(!j.ok)throw new Error(j.error||'failed');return j;
+}
+const adapter={doc:p=>{const key=p.split('/')[1];return{
+  set:async d=>{await call('save',{key,row:d});d.key=key;d.isNew=d.isNew||'';rows.set(key,d);renderDone();refresh();setTimeout(pull,800)},
+  delete:async()=>{await call('delete',{key});rows.delete(key);renderDone();refresh()}}}};
+function offline(m){const o=$('offline');o.hidden=!m;o.textContent=m||''}
+async function pull(){
+  if(pulling||!pin)return;pulling=true;
+  try{const j=await call('list');rows=new Map(j.rows.map(r=>[r.key,r]));if(!db)db=adapter;offline('');renderDone();refresh()}
+  catch(e){if(e.message==='bad pin'){db=null;askPin('Wrong PIN. Ask the office for the team PIN.')}else offline('No connection. Check internet – the list will load again by itself.')}
+  pulling=false;
+}
+function askPin(msg){$('pinErr').textContent=msg||'';$('pinBox').hidden=false;setTimeout(()=>$('pin').focus(),50)}
+$('pinForm').addEventListener('submit',async e=>{
+  e.preventDefault();const v=$('pin').value.trim();if(!v){$('pinErr').textContent='Type the PIN.';return}
+  pin=v;$('pinGo').disabled=true;$('pinGo').textContent='Checking…';
+  try{await call('list');ls.set('mt_pin',v);$('pinBox').hidden=true;$('pin').value='';db=adapter;pull()}
+  catch(err){$('pinErr').textContent=err.message==='bad pin'?'Wrong PIN. Try again.':'No connection. Check internet and try again.'}
+  $('pinGo').disabled=false;$('pinGo').textContent='Open';
+});
+if(!API)offline('This app is not connected to the Google Sheet yet.');
+else if(pin){pull()}else askPin();
+setInterval(()=>{if(document.visibilityState==='visible'&&db)pull()},15000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&db)pull()});
+}
+</script>
+
+</body>
+</html>
