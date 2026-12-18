@@ -28,6 +28,11 @@ input{font-size:18px;border:2px solid var(--line);border-radius:14px;padding:12p
 main{max-width:640px;margin:0 auto;padding:0 14px 120px}
 body.searching main{padding-bottom:75vh}
 [hidden]{display:none!important}
+@media (min-width:700px){
+  body{zoom:1.2}
+  main,header .in{max-width:680px}
+}
+@media (min-width:1000px){body{zoom:1.3}main,header .in{max-width:720px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -189,9 +194,11 @@ header :focus-visible{outline-color:#fff}
 #editNote{margin:8px 0;padding:10px 12px;border:2px solid var(--ink);border-radius:12px;font-size:14px;line-height:1.35}
 #editNote b{display:block}
 #editNote button{margin-top:6px;background:none;color:var(--ink);text-decoration:underline;font-weight:700;font-size:14px;min-height:36px;padding:0}
-#done .acts{display:flex;flex-direction:column;align-items:flex-end}
-#done .del.edit{min-height:36px}
-#done .del{background:none;color:var(--ink);text-decoration:underline;font-size:14px;font-weight:700;min-height:44px;padding:0 8px}
+#done .acts{display:flex;gap:10px;align-items:center}
+#done .del{width:46px;height:46px;min-height:46px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink);border:2px solid var(--line)}
+#done .del svg{width:22px;height:22px}
+#done .del:not(.edit){border-color:#ff6b6b;color:#ff6b6b}
+#done .del:active{transform:scale(.92)}
 .tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .tools button{background:var(--card);font-weight:700;font-size:15px;padding:0 16px;min-height:46px}
 #offline{background:var(--bg);border:2px solid var(--ink);border-radius:12px;padding:12px;font-size:15px;margin-top:14px}
@@ -275,7 +282,7 @@ header :focus-visible{outline-color:#fff}
 <div id="ask" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT"></h3><p id="askP"></p><button id="askOk"></button><button id="askNo">Cancel</button></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=23"></script>
+<script src="config.js?v=24"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -609,7 +616,7 @@ function renderDone(){
   const pcs=all.reduce((s,[,r])=>s+(+r.qty||0),0);
   $('sum').textContent=all.length?`${all.length} items · ${pcs} pcs`:'';
   const list=showAll?all:all.slice(0,30);$('more').hidden=all.length<=30||showAll;
-  $('done').innerHTML=list.length?list.map(([id,r])=>`<li><span class="n">${esc(r.qty)}</span><span class="t">${esc(r.product)} · ${esc(r.variant)}${r.isNew?'<span class="newtag">'+esc(r.isNew)+'</span>':''}<small>${r.zone?esc(r.zone)+' · ':''}${esc(r.by)} · ${esc(new Date(r.at).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</small></span><span class="acts"><button class="del edit" data-e="${esc(id)}">Edit</button><button class="del" data-id="${esc(id)}">Delete</button></span></li>`).join(''):`<li style="display:block;color:var(--mute)">${db?'Nothing counted in this zone yet.':'Connecting…'}</li>`;
+  $('done').innerHTML=list.length?list.map(([id,r])=>`<li><span class="n">${esc(r.qty)}</span><span class="t">${esc(r.product)} · ${esc(r.variant)}${r.isNew?'<span class="newtag">'+esc(r.isNew)+'</span>':''}<small>${r.zone?esc(r.zone)+' · ':''}${esc(r.by)} · ${esc(new Date(r.at).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</small></span><span class="acts"><button class="del edit" data-e="${esc(id)}" aria-label="Edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M13.5 6.5l4 4" stroke="currentColor" stroke-width="2.2"/></svg></button><button class="del" data-id="${esc(id)}" aria-label="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span></li>`).join(''):`<li style="display:block;color:var(--mute)">${db?'Nothing counted in this zone yet.':'Connecting…'}</li>`;
 }
 $('more').addEventListener('click',()=>{showAll=true;renderDone()});
 $('done').addEventListener('click',async e=>{
