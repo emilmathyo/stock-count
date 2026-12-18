@@ -330,7 +330,11 @@ details>summary.zlink::after{content:"▾"}details[open]>summary.zlink::after{co
 @keyframes roll{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.tyre{animation:roll 2.5s linear infinite!important}}
 .ld{display:flex;flex-direction:column;align-items:center;gap:12px;padding:40px 10px;color:var(--mute);font-weight:600;font-size:15px;text-align:center}
-.ldi{display:inline-flex;align-items:center;gap:8px}
+.ldi{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;text-align:center}
+#status:has(.ldi){text-align:center;padding:24px 0}
+#status .pbar{max-width:260px;margin:12px auto 0}
+#done li:has(.ldi){justify-content:center;padding:24px 0}
+#save{display:flex;align-items:center;justify-content:center}
 .pbar{height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:8px}.pbar i{display:block;height:100%;background:var(--ink);border-radius:9px;transition:width .2s}
 #busy{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(0,0,0,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 #busy[hidden]{display:none}
@@ -344,7 +348,7 @@ details>summary.zlink::after{content:"▾"}details[open]>summary.zlink::after{co
 <div id="busy" hidden><div class="bx"><span class="tyre big"></span><b id="busyT">Please wait…</b></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=31"></script>
+<script src="config.js?v=32"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
