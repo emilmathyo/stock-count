@@ -30,7 +30,7 @@
  * Columns: Type | Product | Reference | Brand | Size | Load/Speed or Ah | Model | Years | Added by | Added at | Shop | Office
  * Office column: write "Added" once it is in the Product Master, or "Remove" to take a wrong one out of the app.
  *
- * Login: the PIN is sent once. The phone then gets a session pass that works until midnight (Dubai time),
+ * Login: the PIN (4–6 digits) is sent once. 10 wrong PINs in 30 minutes pause logins for 30 minutes and email an alert. The phone then gets a session pass that works until midnight (Dubai time),
  * so the PIN is never stored on the phone. Changing a PIN or setting Active to No blocks the person at once.
  *
  * Optional, makes the app answer faster: Triggers (clock icon) > Add trigger > keepWarm > Time-driven > Every 10 minutes.
@@ -42,6 +42,7 @@ const USERS_TAB = 'Users';
 const LOG_TAB = 'Activity Log';
 const WAVES_TAB = 'Waves';
 const ZONES_TAB = 'Zone Status';
+const MAX_FAILS = 10; // wrong PINs in 30 minutes before logins pause
 const CHECKS_TAB = 'Checks'; // flags on finished zones that someone confirmed (shared by the team and Geema)
 const ADDED_TAB = 'Added Products'; // tyres and batteries the team added; the app shows them in search for everyone
 const COLS = 12; // A Location ... J Counted at, K Key, L Wave
@@ -73,11 +74,17 @@ function handle(e) {
   let user;
 
   if (req.action === 'login') {
+    // Guessing protection: 10 wrong PINs within 30 minutes pause all logins for 30 minutes,
+    // and the report emails get an alert once per pause.
     const fails = Number(cache.get('fails') || 0);
-    if (fails >= 50) return out({ ok: false, error: 'locked' });
+    if (fails >= MAX_FAILS) return out({ ok: false, error: 'locked' });
     user = findUser(ss, req.pin);
     if (!user) {
-      cache.put('fails', String(fails + 1), 900); // 50 wrong PINs in 15 min pauses logins for 15 min
+      cache.put('fails', String(fails + 1), 1800);
+      if (fails + 1 >= MAX_FAILS && !cache.get('alerted')) {
+        cache.put('alerted', '1', 1800);
+        try { lockAlert(ss); } catch (err) {}
+      }
       return out({ ok: false, error: 'bad pin' });
     }
     const token = Utilities.getUuid() + Utilities.getUuid();
@@ -402,6 +409,21 @@ function mailReport(ss, report, loc) {
 
 // Who gets a shop's report: every row in Users with an email (column F) that is not set to Active = No,
 // and whose Locations include the shop or are left empty (empty = all shops). A row may hold several emails, comma separated.
+function lockAlert(ss) {
+  const to = [];
+  Object.keys(ZONES).forEach(l => recipients(ss, l).forEach(x => { if (to.indexOf(x) < 0) to.push(x); }));
+  ss.getSheetByName(LOG_TAB).appendRow([new Date(), 'System', 'Logins paused: ' + MAX_FAILS + ' wrong PINs in 30 min', '', '', '', '', '', '', '', '']);
+  if (!to.length) return;
+  MailApp.sendEmail({
+    to: to.join(','),
+    subject: 'mathyo tyres stock app: logins paused after ' + MAX_FAILS + ' wrong PINs',
+    body: 'Someone entered ' + MAX_FAILS + ' wrong PINs in the stock count app within 30 minutes (' +
+      Utilities.formatDate(new Date(), 'Asia/Dubai', 'yyyy-MM-dd HH:mm') + ', Dubai time).\n\n' +
+      'Logins are paused for 30 minutes. People already logged in can keep working.\n\n' +
+      'If this was not your team mistyping, someone may be guessing PINs. Change the PINs in the Users tab of the stock sheet.'
+  });
+}
+
 function recipients(ss, loc) {
   const sh = ss.getSheetByName(USERS_TAB);
   const last = sh.getLastRow();
@@ -424,7 +446,7 @@ function users(ss) {
   const last = sh.getLastRow();
   const list = last < 2 ? [] : sh.getRange(2, 1, last - 1, 6).getValues()
     .filter(r => String(r[0]).trim() && String(r[3]).trim().toLowerCase() !== 'no')
-    .filter(r => /^\d{3,4}$/.test(String(r[1]).trim())) // a row without a real PIN can never log in
+    .filter(r => /^\d{4,6}$/.test(String(r[1]).trim())) // a row without a real 4–6 digit PIN can never log in
     .map(r => ({
       name: String(r[0]).trim(),
       pin: String(r[1]).trim().padStart(4, '0'),

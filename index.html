@@ -348,7 +348,7 @@ details>summary.zlink::after{content:"▾"}details[open]>summary.zlink::after{co
 <div id="busy" hidden><div class="bx"><span class="tyre big"></span><b id="busyT">Please wait…</b></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=32"></script>
+<script src="config.js?v=33"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -558,7 +558,7 @@ function drawW(){
   }
   else if(s==='bah'){
     const known=uniq(bats().filter(i=>i.sz===W.size).map(i=>ahOf(i.name))).sort((a,c)=>a-c);
-    b.innerHTML=`<h3>Capacity (Ah)</h3><p class="hint">Printed on the battery, a number before <b>Ah</b>. Example: 50Ah \u2192 50</p><div class="grid" id="al">${known.map(x=>`<button class="chip" data-a="${x}" aria-pressed="${W.ah===x}">${x} Ah</button>`).join('')}</div><input id="aq" inputmode="numeric" maxlength="3" placeholder="Or type it, e.g. 50" value="${esc(W.ah||'')}"><p class="err" id="aErr"></p><button class="next" id="aNext">Next</button>`;
+    b.innerHTML=`<h3>Capacity (Ah)</h3><p class="hint">Printed on the battery, a number before <b>Ah</b>. Example: 50Ah \u2192 50</p><div class="grid" id="al">${known.map(x=>`<button class="chip" data-a="${esc(x)}" aria-pressed="${W.ah===x}">${esc(x)} Ah</button>`).join('')}</div><input id="aq" inputmode="numeric" maxlength="3" placeholder="Or type it, e.g. 50" value="${esc(W.ah||'')}"><p class="err" id="aErr"></p><button class="next" id="aNext">Next</button>`;
     $('al').onclick=e=>{const x=e.target.closest('button');if(!x)return;W.ah=x.dataset.a;go(3)};
     $('aNext').onclick=()=>{const v=$('aq').value.trim();if(!/^\d{2,3}$/.test(v)||+v<20||+v>250){$('aErr').textContent='Type the Ah number, between 20 and 250.';return}W.ah=String(+v);go(3)};
   }
@@ -1062,7 +1062,7 @@ function onLogin(u,list,fresh,wvs){user=u;waves=wvs||{};document.querySelector('
 async function login(v){
   $('pinErr').innerHTML='<span class="ldi"><span class="tyre"></span>Checking your PIN…</span>';
   try{const j=await call('login',{pin:v});tok=j.token;exp=j.exp;ls.set('mt_tok',tok);ls.set('mt_exp',String(exp));ls.set('mt_user',JSON.stringify(j.user));ls.set('mt_waves',JSON.stringify(j.waves||{}));setAdded(j.added);checks=j.checks||{};onLogin(j.user,j.rows,true,j.waves)}
-  catch(err){askPin(err.message==='bad pin'?'Wrong PIN. Try again.':err.message==='locked'?'Too many wrong PINs. Wait 15 minutes.':err.message==='net'?'No internet connection. Try again.':'Problem: '+err.message)}
+  catch(err){askPin(err.message==='bad pin'?'Wrong PIN. Try again.':err.message==='locked'?'Too many wrong PINs. Wait 30 minutes, or ask Geema.':err.message==='net'?'No internet connection. Try again.':'Problem: '+err.message)}
 }
 $('keys').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;
