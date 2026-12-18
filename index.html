@@ -38,17 +38,13 @@ header h1{margin:8px 0 0;font-size:15px;line-height:1.1;font-weight:500;color:#b
 .seg button{background:transparent;color:#fff;font-weight:700;font-size:17px}
 .seg button[aria-pressed=true]{background:#fff;color:#000}
 header :focus-visible{outline-color:#fff}
-.who{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px}
-.who input{min-height:44px;padding:8px 12px;font-size:16px;border:0;color:#000;background:#fff}
-.who label{flex:none;font-weight:600}
+.who{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:10px;font-size:16px;font-weight:600}
+.lo{background:none;color:#fff;border:2px solid #fff;min-height:40px;padding:0 14px;font-weight:700;font-size:15px}
 </style>
 <header><div class="in">
   <div class="brand"><img class="logo" src="logo.png" alt="mathyo tyres"><h1>Stock count</h1></div>
-  <div class="seg" id="locs" role="group" aria-label="Where are you counting?">
-    <button data-l="Al Quoz" aria-pressed="false">Al Quoz</button>
-    <button data-l="DIP" aria-pressed="false">DIP</button>
-  </div>
-  <div class="who"><label for="who">Your name</label><input id="who" autocomplete="name" placeholder="Type your name"></div>
+  <div class="seg" id="locs" role="group" aria-label="Where are you counting?"></div>
+  <div class="who"><span id="hello"></span><button id="logout" class="lo">Log out</button></div>
 </div></header>
 
 <style>
@@ -153,14 +149,21 @@ header :focus-visible{outline-color:#fff}
 </section>
 </main>
 <style>
-#pinBox{position:fixed;inset:0;background:#000;color:#fff;z-index:20;display:grid;place-items:center;padding:24px;color-scheme:dark}
-#pinBox form{width:100%;max-width:340px;text-align:center}
-#pinBox h2{font-size:22px;margin:22px 0 14px}
-#pinBox input{text-align:center;font-size:28px;letter-spacing:.3em;background:#fff;color:#000;border:0}
-#pinBox button{width:100%;margin-top:12px;background:#fff;color:#000;font-weight:700;font-size:20px;min-height:58px}
-#pinErr{min-height:1.4em;margin:12px 0 0;font-weight:600}
+#pinBox{position:fixed;inset:0;background:#000;color:#fff;z-index:20;display:grid;place-items:center;padding:24px;color-scheme:dark;overflow:auto}
+#pinBox .in{width:100%;max-width:330px;text-align:center}
+#pinBox h2{font-size:22px;margin:22px 0 16px;font-family:"Space Grotesk",sans-serif}
+.dots{display:flex;justify-content:center;gap:16px;margin-bottom:10px}
+.dots i{width:18px;height:18px;border-radius:50%;border:2px solid #fff}
+.dots i.on{background:#fff}
+#pinErr{min-height:1.5em;margin:4px 0 12px;font-weight:600}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.keys button{background:#1f1f1f;color:#fff;font-size:30px;font-weight:700;min-height:72px;border-radius:18px;font-family:"Space Grotesk",sans-serif}
+.keys button:active{background:#fff;color:#000}
+.keys .sm{font-size:16px;background:none}
 </style>
-<div id="pinBox" hidden><form id="pinForm"><img class="logo" src="logo.png" alt="mathyo tyres"><h2>Enter team PIN</h2><input id="pin" type="password" inputmode="numeric" autocomplete="off" aria-label="Team PIN"><p id="pinErr"></p><button id="pinGo">Open</button></form></div>
+<div id="pinBox"><div class="in"><img class="logo" src="logo.png" alt="mathyo tyres"><h2>Enter your PIN</h2>
+<div class="dots" id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p id="pinErr" role="status"></p>
+<div class="keys" id="keys"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button class="sm" data-k="c">Clear</button><button data-k="0">0</button><button class="sm" data-k="b" aria-label="Delete">&larr;</button></div></div></div>
 <div id="toast" role="status" hidden></div>
 
 <script src="config.js"></script>
@@ -177,13 +180,11 @@ let zone='';
 const paintZ=()=>{for(const c of $('zones').children)c.setAttribute('aria-pressed',c.dataset.z===zone)};
 function drawZ(){const zs=ZONES[loc]||[],saved=ls.get('mt_zone_'+loc);zone=zs.length===1?zs[0]:(zs.includes(saved)?saved:'');$('zones').innerHTML=zs.length?zs.map(z=>`<button class="chip" data-z="${z}" aria-pressed="false">${z}</button>`).join(''):'<span style="color:var(--mute)">Choose a location at the top first</span>';paintZ()}
 $('zones').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;zone=b.dataset.z;ls.set('mt_zone_'+loc,zone);paintZ();refresh()});
-let items=[],sel=null,year=null,loc=ZONES[ls.get('mt_loc')]?ls.get('mt_loc'):'',db=null,rows=new Map(),showAll=false,saving=false;
+let items=[],sel=null,year=null,loc='',user=null,db=null,rows=new Map(),showAll=false,saving=false;
 
 /* location + name */
 function setLoc(l){loc=l;ls.set('mt_loc',l);drawZ();for(const b of $('locs').children)b.setAttribute('aria-pressed',b.dataset.l===l);$('listTitle').textContent=l?'Counted at '+l:'Counted here';renderDone();refresh()}
 $('locs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setLoc(b.dataset.l)});
-$('who').value=ls.get('mt_name')||'';
-$('who').addEventListener('input',()=>{ls.set('mt_name',$('who').value.trim());refresh()});
 setLoc(loc);
 
 /* products */
@@ -227,19 +228,19 @@ const idOf=(vref,l,z)=>(vref+'__'+l+'__'+z).replace(/[^A-Za-z0-9_-]/g,'_');
 function refresh(){
   const b=$('save');
   if(!sel){return}
-  const need=!loc?'Choose Al Quoz or DIP at the top':!$('who').value.trim()?'Type your name at the top':!year?'Choose the year':!zone?'Choose the zone':'';
+  const need=!user?'Log in first':!loc?'Choose the location at the top':!year?'Choose the year':!zone?'Choose the zone':'';
   b.disabled=!!need||!db||saving;b.textContent=need||(!db?'Saving not available':'Save');
   const w=$('warn');const old=year&&loc&&zone&&rows.get(idOf(year[1],loc,zone));
   if(old){w.hidden=false;w.textContent=`Already counted in ${zone}: ${old.qty} pcs by ${old.by||'someone'}. Saving will replace it.`}else w.hidden=true;
 }
 $('save').addEventListener('click',async()=>{
   if(!sel||!year||!loc||!zone||!db||saving)return;
-  const by=$('who').value.trim();if(!by)return;
+  if(!user)return;const by=user.name;
   const nw=sel.isNew?'NEW product':year[2]==='new'?'NEW year':'';
   const d={cat:(sel.c==='B'?'Battery':'Tyre')+(nw?' ('+nw+')':''),isNew:nw,product:sel.name,ref:sel.ref,variant:year[0],vref:year[1],qty:qv(),loc,zone,by,at:new Date().toISOString()};
   saving=true;refresh();
   try{await db.doc('stock/'+idOf(d.vref,loc,zone)).set(d);toast(`Saved: ${d.qty} × ${d.product} (${d.variant}) in ${zone}`);$('q').value='';search();back()}
-  catch(e){if(e.message==='bad pin'){db=null;askPin('PIN changed. Type the new team PIN.')}toast('Not saved. Check internet and try again.',1)}
+  catch(e){if(e.message==='bad pin'){logout('Your PIN has changed. Ask the office.')}else if(e.message==='not allowed')toast('You cannot save for this location.',1);else toast('Not saved. Check internet and try again.',1)}
   saving=false;refresh();
 });
 
@@ -375,21 +376,36 @@ const adapter={doc:p=>{const key=p.split('/')[1];return{
   delete:async()=>{await call('delete',{key});rows.delete(key);renderDone();refresh()}}}};
 function offline(m){const o=$('offline');o.hidden=!m;o.textContent=m||''}
 async function pull(){
-  if(pulling||!pin)return;pulling=true;
-  try{const j=await call('list');rows=new Map(j.rows.map(r=>[r.key,r]));if(!db)db=adapter;offline('');renderDone();refresh()}
-  catch(e){if(e.message==='bad pin'){db=null;askPin('Wrong PIN. Ask the office for the team PIN.')}else offline('No connection. Check internet – the list will load again by itself.')}
+  if(pulling||!pin||!user)return;pulling=true;
+  try{const j=await call('list');if(j.user&&JSON.stringify(j.user)!==JSON.stringify(user)){user=j.user;drawLocs()}rows=new Map(j.rows.map(r=>[r.key,r]));if(!db)db=adapter;offline('');renderDone();refresh()}
+  catch(e){if(e.message==='bad pin')logout('Your PIN has changed. Ask the office.');else offline('No connection. Check internet – the list will load again by itself.')}
   pulling=false;
 }
-function askPin(msg){$('pinErr').textContent=msg||'';$('pinBox').hidden=false;setTimeout(()=>$('pin').focus(),50)}
-$('pinForm').addEventListener('submit',async e=>{
-  e.preventDefault();const v=$('pin').value.trim();if(!v){$('pinErr').textContent='Type the PIN.';return}
-  pin=v;$('pinGo').disabled=true;$('pinGo').textContent='Checking…';
-  try{await call('list');ls.set('mt_pin',v);$('pinBox').hidden=true;$('pin').value='';db=adapter;pull()}
-  catch(err){$('pinErr').textContent=err.message==='bad pin'?'Wrong PIN. Try again.':'No connection. Check internet and try again.'}
-  $('pinGo').disabled=false;$('pinGo').textContent='Open';
+function drawLocs(){
+  const L=(user?user.locations:[]).filter(l=>ZONES[l]);
+  $('locs').innerHTML=L.map(l=>`<button data-l="${esc(l)}" aria-pressed="false">${esc(l)}</button>`).join('');
+  $('locs').style.gridTemplateColumns=`repeat(${Math.max(L.length,1)},minmax(0,1fr))`;
+  const saved=ls.get('mt_loc');setLoc(L.includes(saved)?saved:(L.length===1?L[0]:''));
+}
+let buf='';
+function dots(){[...$('dots').children].forEach((d,i)=>d.classList.toggle('on',i<buf.length))}
+function askPin(msg){buf='';dots();$('pinErr').textContent=msg||'';$('pinBox').hidden=false}
+function onLogin(u){user=u;$('pinBox').hidden=true;$('hello').textContent='Hi '+u.name;drawLocs();db=adapter;pull()}
+async function login(v,silent){
+  pin=v;$('pinErr').textContent=silent?'':'Checking…';
+  try{const j=await call('login');ls.set('mt_pin',v);onLogin(j.user)}
+  catch(err){pin='';if(silent)ls.set('mt_pin','');askPin(err.message==='bad pin'?'Wrong PIN. Try again.':err.message==='locked'?'Too many wrong PINs. Wait 15 minutes.':'No connection. Check internet and try again.')}
+}
+$('keys').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;
+  if(k==='c')buf='';else if(k==='b')buf=buf.slice(0,-1);else if(buf.length<4)buf+=k;
+  dots();$('pinErr').textContent='';if(buf.length===4){const v=buf;buf='';setTimeout(()=>{dots();login(v)},150)}
 });
-if(!API)offline('This app is not connected to the Google Sheet yet.');
-else if(pin){pull()}else askPin();
+addEventListener('keydown',e=>{if($('pinBox').hidden)return;const k=/^\d$/.test(e.key)?e.key:e.key==='Backspace'?'b':null;if(k)$('keys').querySelector(`[data-k="${k}"]`).click()});
+function logout(msg){pin='';user=null;db=null;ls.set('mt_pin','');rows=new Map();$('hello').textContent='';$('locs').innerHTML='';loc='';back();renderDone();askPin(msg)}
+$('logout').addEventListener('click',()=>logout());
+if(!API){offline('This app is not connected to the Google Sheet yet.');$('pinErr').textContent='App not connected yet.'}
+else if(pin){login(pin,true)}else askPin();
 setInterval(()=>{if(document.visibilityState==='visible'&&db)pull()},15000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&db)pull()});
 }

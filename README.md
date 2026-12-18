@@ -41,13 +41,16 @@ Wherever the DNS for mathyotyres.com is managed (Hostinger or another provider),
 
 This leaves the main website alone. It can take up to an hour to start working.
 
-## Team PIN
-- The PIN is in the sheet's **Settings** tab, cell **B2**.
-- To change it, type a new number there (numbers only, not starting with 0). Phones ask for the new PIN on their next save.
+## Users and PINs
+- Each person has their own 4-digit PIN in the sheet's **Users** tab: Name | PIN | Locations | Active.
+- **Locations** controls what they see and can save: `Al Quoz`, `DIP` or `Al Quoz, DIP`.
+- To add someone, add a row. To block someone, set **Active** to `No`. To change a PIN, edit it. The phone logs them out on its next sync.
+- Every add, update and delete is written to the **Activity Log** tab with the user's name, the old quantity and the new quantity.
+- After 30 wrong PINs within 15 minutes, all logins pause for 15 minutes.
 
 ## For the team
 1. Open **stock.mathyotyres.com** on the phone.
-2. Enter the team PIN once.
+2. Enter your own 4-digit PIN. The phone stays logged in until you tap **Log out**.
 3. Add it to the home screen:
    - iPhone: Share → **Add to Home Screen**
    - Android: ⋮ → **Add to Home screen**
@@ -58,4 +61,4 @@ This leaves the main website alone. It can take up to an hour to start working.
 ## Notes
 - New tyres added through "Tyre not in the list? Add it" have the category **Tyre (NEW product)** or **Tyre (NEW year)**. Filter on these to add them to the product master.
 - Column K (Key) in the Stock Count tab is used by the app to find rows. Don't edit or sort it on its own. Sorting whole rows is fine.
-- Anyone who has the link can open the page, but saving needs the PIN. Don't share the PIN outside the team.
+- Anyone who has the link can open the page, but they see nothing without a valid PIN.
