@@ -1,7 +1,7 @@
 // Keeps the app and the product list on the phone, so it opens fast and works on weak signal.
 // Pages (index.html, config.js) come from the network first, the stored copy only if the network is slow or down.
 // Everything else (product list, logo, icons) opens from the stored copy and refreshes in the background.
-const CACHE = 'stock-v20';
+const CACHE = 'stock-v21';
 const CORE = ['./', 'index.html', 'config.js', 'products.json', 'logo.png', 'icon-192.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => {

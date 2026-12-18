@@ -21,6 +21,10 @@
  * Every wave stays in the sheet.
  * Every save, delete and zone step is written to the Activity Log under the person's name.
  *
+ * Checks tab (made by the script): the app checks every finished zone for likely mistakes (size not in the list,
+ * new tyres, a year in the name, very big numbers, old years). Sachin fixes them or taps "It is correct";
+ * Geema sees the same list. Each confirmation is one row: Wave | Location | Zone | Check | Product | Confirmed by | At.
+ *
  * Added Products tab (made by the script): a tyre or battery the team adds in the app, or a new year for a tyre,
  * is written here once. Every phone then finds it in search like any other product.
  * Columns: Type | Product | Reference | Brand | Size | Load/Speed or Ah | Model | Years | Added by | Added at | Shop | Office
@@ -38,6 +42,7 @@ const USERS_TAB = 'Users';
 const LOG_TAB = 'Activity Log';
 const WAVES_TAB = 'Waves';
 const ZONES_TAB = 'Zone Status';
+const CHECKS_TAB = 'Checks'; // flags on finished zones that someone confirmed (shared by the team and Geema)
 const ADDED_TAB = 'Added Products'; // tyres and batteries the team added; the app shows them in search for everyone
 const COLS = 12; // A Location ... J Counted at, K Key, L Wave
 const KEY_COL = 11;
@@ -133,6 +138,20 @@ function handle(e) {
       return out(Object.assign({ ok: true, report: report.name, emailed: sent }, snapshot(ss, sh, user)));
     }
 
+    // Someone confirms a flag is fine (ok:true) or takes the confirmation back (ok:false).
+    if (req.action === 'check') {
+      const sig = String(req.sig || '').slice(0, 300);
+      if (!sig) return out({ ok: false, error: 'missing check' });
+      const cs = checksTab(ss);
+      const last = cs.getLastRow();
+      const vals = last > 1 ? cs.getRange(2, 1, last - 1, 4).getValues() : [];
+      let found = 0;
+      for (let i = 0; i < vals.length; i++) if (String(vals[i][0]) === wave.id && String(vals[i][3]) === sig) { found = i + 2; break; }
+      if (req.ok && !found) cs.appendRow([wave.id, loc, txt(req.zone), sig, txt(req.product), user.name, new Date()]);
+      if (!req.ok && found) cs.deleteRow(found);
+      return out(Object.assign({ ok: true }, snapshot(ss, sh, user)));
+    }
+
     if (req.action === 'startZone' || req.action === 'finishZone' || req.action === 'reopenZone') {
       const zone = String(req.zone || '');
       if (ZONES[loc].indexOf(zone) < 0) return out({ ok: false, error: 'Unknown zone' });
@@ -213,7 +232,7 @@ function snapshot(ss, sh, user) {
   });
   const reports = {};
   if (user.role === 'Manager') user.locations.forEach(loc => { reports[loc] = lastReport(ss, loc); });
-  return { user: pub(user), rows: readAll(sh, user, waves), waves: waves, reports: reports, added: readAdded(ss) };
+  return { user: pub(user), rows: readAll(sh, user, waves), waves: waves, reports: reports, added: readAdded(ss), checks: readChecks(ss, waves) };
 }
 
 function openWave(ss, loc) {
@@ -489,6 +508,31 @@ function readAll(sh, user, waves) {
       key: String(v[10]), wave: String(v[11]),
       isNew: (String(v[2]).match(/\((NEW[^)]*)\)/) || [])[1] || ''
     }));
+}
+
+function checksTab(ss) {
+  let sh = ss.getSheetByName(CHECKS_TAB);
+  if (!sh) {
+    sh = ss.insertSheet(CHECKS_TAB);
+    sh.getRange(1, 1, 1, 7).setValues([['Wave', 'Location', 'Zone', 'Check', 'Product', 'Confirmed by', 'At']]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+// Confirmed checks of the open waves: { sig: 'Name · time' }
+function readChecks(ss, waves) {
+  const sh = ss.getSheetByName(CHECKS_TAB);
+  if (!sh) return {};
+  const last = sh.getLastRow();
+  if (last < 2) return {};
+  const open = {};
+  Object.keys(waves).forEach(l => { if (waves[l]) open[waves[l].id] = 1; });
+  const res = {};
+  sh.getRange(2, 1, last - 1, 7).getValues().forEach(v => {
+    if (open[String(v[0])]) res[String(v[3])] = String(v[5]);
+  });
+  return res;
 }
 
 // Added Products: one row per reference; a new year for a tyre is added to the Years cell.

@@ -99,3 +99,7 @@ Every push that changes `apps-script/` deploys it to the live web app (same URL)
    - `SCRIPT_ID` = Apps Script > Project Settings > Script ID
 4. Actions tab > Deploy Apps Script > Run workflow, to test.
 Until the secrets exist, the workflow skips itself.
+
+## Zone checks (Sachin + Geema)
+When a zone is finished, the app checks every count and lists likely mistakes: size not in the product list, brand or model not in the list (with "Use this one instead" suggestions), a year written in the name, old or new years, 0 or very big quantities. New tyres are always listed.
+Sachin taps **Fix it** (the zone reopens and the count opens for editing), picks a suggestion, or taps **It is correct**. Geema sees the same list from the zone's "⚠ to check" button and can also tap It is correct. Confirmations are stored in the **Checks** tab. Closing a wave with unchecked items asks Geema first.

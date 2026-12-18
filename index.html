@@ -248,6 +248,27 @@ header :focus-visible{outline-color:#fff}
 </style>
 <div id="shopBox" hidden><div class="in"><img class="logo" src="logo.png" alt="mathyo tyres"><h2 id="shopQ">Where are you counting now?</h2><p id="shopNote"></p><div id="shopList"></div><button id="shopCancel" hidden>Cancel – stay here</button></div></div>
 <style>
+#chk{position:fixed;inset:0;z-index:21;background:var(--bg);color:var(--ink);overflow:auto;-webkit-overflow-scrolling:touch}
+#chk .rh{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:8px 12px;background:#000;color:#fff}
+#chk .rh button{background:none;color:#fff;font-weight:700;font-size:15px;min-height:40px;padding:0 8px}
+#chk .rh b{flex:1;font:700 17px "Space Grotesk",sans-serif}
+#chkBody{max-width:640px;margin:0 auto;padding:14px 14px 80px}
+.ck{border:2px solid var(--ink);border-radius:14px;padding:12px;margin:0 0 12px}
+.ck.ok{border-color:var(--line);opacity:.75}
+.ck h4{margin:0;font-size:16px;line-height:1.3}.ck h4 small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.ck ul{list-style:none;padding:0;margin:8px 0}
+.ck li{font-size:15px;line-height:1.35;padding:4px 0 4px 26px;position:relative}
+.ck li::before{content:"!";position:absolute;left:0;top:4px;width:18px;height:18px;border-radius:50%;background:#ffb020;color:#000;font:800 12px/18px Inter,sans-serif;text-align:center}
+.ck .sg{display:block;width:100%;text-align:start;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:8px 10px;margin:6px 0 0;font-size:14px;min-height:44px;color:var(--ink)}
+.ck .sg b{display:block;font-size:15px}
+.ck .ckb{display:flex;gap:8px;margin-top:10px}
+.ck .ckb button{flex:1;min-height:46px;font-weight:700;font-size:15px;border-radius:12px}
+.ck .fix{background:var(--card);color:var(--ink);border:2px solid var(--ink)}
+.ck .okb{background:var(--ink);color:var(--bg)}
+.ck .done{color:var(--mute);font-size:14px;margin-top:8px;display:flex;justify-content:space-between;align-items:center}
+.ck .done button{background:none;color:var(--ink);text-decoration:underline;font-weight:700;min-height:40px}
+.zchk{background:#ffb020;color:#000;font-weight:800;font-size:13px;border-radius:999px;padding:0 12px;min-height:34px;margin-top:6px}
+.zchk.clean{background:var(--card);color:var(--ink)}
 #rep{position:fixed;inset:0;z-index:22;background:var(--bg);color:var(--ink);overflow:auto;-webkit-overflow-scrolling:touch}
 #rep .rh{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:8px 12px;background:#000;color:#fff;color-scheme:dark}
 #rep .rh button{background:none;color:#fff;font-weight:700;font-size:15px;min-height:40px;padding:0 8px}
@@ -279,10 +300,11 @@ header :focus-visible{outline-color:#fff}
 .rbtn{width:100%;margin-top:14px;background:var(--ink);color:var(--bg);font-weight:700;font-size:16px;min-height:50px}
 </style>
 <div id="rep" hidden><div class="rh"><button id="repX">‹ Back</button><b id="repTitle">Report</b><select id="repWave" aria-label="Choose a count wave"></select></div><div id="repBody"></div></div>
+<div id="chk" hidden><div class="rh"><button id="chkX">‹ Back</button><b id="chkTitle">Check</b></div><div id="chkBody"></div></div>
 <div id="ask" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT"></h3><p id="askP"></p><button id="askOk"></button><button id="askNo">Cancel</button></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=24"></script>
+<script src="config.js?v=25"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -298,7 +320,7 @@ const wv=()=>waves&&loc?waves[loc]:null;
 const curZone=()=>{const w=wv();const z=w&&w.zones.find(x=>x.status==='Counting');return z?z.zone:''};
 const paintZ=()=>{const z=curZone();$('zones').innerHTML=z?`<span class="chip" aria-pressed="true" style="display:inline-grid;place-items:center">${esc(z)}</span>`:'<span style="color:var(--mute)">No zone open</span>'};
 function drawZ(){paintZ();drawWave()}
-let editing=null,items=[],sel=null,year=null,loc='',user=null,db=null,rows=new Map(),showAll=false,saving=false;
+let checks={},chkZone='',idxC=null,editing=null,items=[],sel=null,year=null,loc='',user=null,db=null,rows=new Map(),showAll=false,saving=false;
 
 /* location + name */
 let kind=ls.get('mt_kind')==='B'?'B':'T';
@@ -323,7 +345,7 @@ fetch('products.json').then(async r=>{
   for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('status').textContent='Loading product list… '+Math.round(got/1024)+' KB'}
   const txt=new TextDecoder().decode(await new Blob(parts).arrayBuffer());
   items=JSON.parse(txt).map(([c,name,ref,brand,size,vars,pattern])=>({c,name,ref,brand,vars:vars.map(v=>typeof v==='string'?[v,ref+'-'+v.slice(-2)]:v),pattern:pattern||'',sz:name.split(' ')[0],ls:name.split(' ')[1]||'',key:norm(name)+' '+norm(size)+' '+norm(ref)+' '+name.toLowerCase()}));
-  loaded=true;mergeAdded();
+  loaded=true;idxC=null;mergeAdded();
 }).catch(()=>{$('status').textContent='Could not load the product list. Pull down to reload the page.'});
 
 /* products the team added (Added Products tab) – shown in search for everyone */
@@ -341,7 +363,7 @@ function mergeAdded(){
     it.key=norm(it.name)+' '+norm(it.sz)+' '+norm(it.ref)+' '+norm(it.brand+' '+it.pattern)+' '+it.name.toLowerCase();
     items.push(it);byRef.set(it.ref,it);
   }
-  buildVocab();if(!sel)search();
+  idxC=null;buildVocab();if(!sel)search();
 }
 function setAdded(list){if(!Array.isArray(list))return;const t=JSON.stringify(list);if(t===JSON.stringify(added))return;added=list;try{localStorage.setItem('mt_added',t)}catch(e){}mergeAdded()}
 
@@ -418,7 +440,7 @@ $('save').addEventListener('click',async()=>{
   const zone=curZone(),w=wv();
   if(!sel||!year||!loc||!zone||!w||!db||saving)return;
   if(!user)return;const by=user.name;
-  const nw=sel.isNew?'NEW product':year[2]==='new'?'NEW year':'';
+  const nw=sel.isNew||sel.added?'NEW product':year[2]==='new'?'NEW year':'';
   const d={meta:nw?{brand:sel.brand,pattern:sel.pattern,sz:sel.sz,ls:sel.ls}:undefined,cat:(sel.c==='B'?'Battery':'Tyre')+(nw?' ('+nw+')':''),isNew:nw,product:sel.name,ref:sel.ref,variant:year[0],vref:year[1],qty:qv(),loc,zone,by,at:new Date().toISOString()};
   saving=true;refresh();
   d.wave=w.id;
@@ -696,8 +718,86 @@ function applySnap(j){
   if(j.reports)reports=j.reports;
   if(j.rows)keep(j.rows);
   if(j.added)setAdded(j.added);
+  if(j.checks)checks=j.checks;if(!$('chk').hidden)drawChk();
   paintZ();drawWave();title();renderDone();refresh();
 }
+/* zone checks: likely mistakes in a zone, shared by the team and Geema */
+function idx(){
+  if(idxC)return idxC;
+  const m=items.filter(i=>!i.added),sizes=new Set(),brands=new Map(),bp=new Map();
+  for(const i of m){if(i.c!=='T')continue;sizes.add(norm(i.sz));const b=norm(i.brand);brands.set(b,i.brand);const k=b+'|'+norm(i.pattern);if(!bp.has(k))bp.set(k,[]);bp.get(k).push(i)}
+  const byName=new Map(m.map(i=>[norm(i.name),i])),refs=new Set(m.map(i=>i.ref));
+  return idxC={m,sizes,brands,bp,byName,refs};
+}
+function rowMeta(r){
+  const a=added.find(x=>x.ref===r.ref);if(a)return{sz:a.sz,ls:a.ls,brand:a.brand,pattern:a.pattern};
+  const it=items.find(x=>x.ref===r.ref);if(it)return{sz:it.sz,ls:it.ls,brand:it.brand,pattern:it.pattern};
+  const t=String(r.product).split(' ');const I=idx();let brand='',pattern='';
+  for(let n=3;n>=1;n--){const b=t.slice(2,2+n).join(' ');if(I.brands.has(norm(b))){brand=I.brands.get(norm(b));pattern=t.slice(2+n).join(' ');break}}
+  if(!brand){brand=t[2]||'';pattern=t.slice(3).join(' ')}
+  return{sz:t[0]||'',ls:t[1]||'',brand,pattern};
+}
+function rowIssues(r){
+  const out=[],sugg=[],I=idx(),T=!String(r.cat).startsWith('Battery'),yr=+String(r.variant).replace(/\D/g,'');
+  const addS=list=>{for(const i of list)if(sugg.length<3&&!sugg.includes(i)&&i.ref!==r.ref)sugg.push(i)};
+  const isNewP=r.isNew==='NEW product'||(loaded&&!I.refs.has(r.ref));
+  if(isNewP&&T){
+    const m=rowMeta(r),b=norm(m.brand),p=norm(m.pattern),sz=norm(m.sz);
+    const same=I.byName.get(norm(r.product));
+    if(same){out.push('This tyre is already in the list. Use the one from the list.');addS([same])}
+    else{
+      const fam=I.bp.get(b+'|'+p)||[];
+      if(!I.sizes.has(sz)){out.push(`Size ${m.sz} is not in our list. Check the size on the tyre.`);addS(fam.filter(i=>dist(norm(i.sz),sz)<=2))}
+      if(!I.brands.has(b)){const nb=[...I.brands.keys()].filter(x=>x[0]===b[0]&&dist(x,b)<=(b.length<=5?1:2)).map(x=>I.brands.get(x));out.push(`Brand "${m.brand}" is not in our list.`+(nb.length?` Did you mean ${nb.slice(0,2).join(' or ')}?`:' Check the spelling.'))}
+      else if(!fam.length){const close=[...I.bp.keys()].filter(k=>k.startsWith(b+'|')&&dist(k.split('|')[1],p)<=2);
+        out.push(`Model "${m.pattern}" is not known for ${I.brands.get(b)}. Check the spelling.`);addS(close.flatMap(k=>I.bp.get(k)).filter(i=>norm(i.sz)===sz));addS(I.m.filter(i=>i.c==='T'&&norm(i.brand)===b&&norm(i.sz)===sz))}
+      else if(I.sizes.has(sz)){out.push(`${I.brands.get(b)} ${fam[0].pattern} is in the list, but not as ${m.sz} ${m.ls}. Check size and load/speed.`);addS(fam.filter(i=>norm(i.sz)===sz));addS(fam.filter(i=>dist(norm(i.sz),sz)<=1))}
+      if(!out.length)out.push('New tyre, not in the product list. Check size, brand and model with the tyre.');
+    }
+  }else if(isNewP)out.push('New battery, not in the product list. Check it with the battery.');
+  if(T&&hasYear(String(r.product).split(' ').slice(2).join(' ')))out.push('The year is written in the tyre name. Remove it from the name.');
+  if(T&&yr&&(yr<2024||yr>2026))out.push(`Year ${yr}. Check the DOT number on the tyre (last 2 digits are the year).`);
+  else if(r.isNew==='NEW year')out.push(`Year ${r.variant} is new for this tyre. Check the DOT number.`);
+  const q=+r.qty;if(q===0)out.push('Quantity is 0. Delete it if there is none.');else if(q>=30)out.push(`${q} pcs is a lot. Count again to be sure.`);
+  return{out,sugg};
+}
+const sigOf=r=>[r.key,r.qty,r.vref].join('|');
+function zoneChecks(z){
+  const w=wv();if(!w)return[];
+  return [...rows.values()].filter(r=>r.loc===loc&&r.zone===z&&(!r.wave||r.wave===w.id)).map(r=>({r,...rowIssues(r)})).filter(x=>x.out.length);
+}
+function openCount(z){return zoneChecks(z).filter(x=>!checks[sigOf(x.r)]).length}
+function openChk(z){chkZone=z;$('chk').hidden=false;$('chk').scrollTo(0,0);drawChk()}
+$('chkX').addEventListener('click',()=>{$('chk').hidden=true});
+function drawChk(){
+  const z=chkZone,list=zoneChecks(z),mgr=user&&user.role==='Manager';
+  const open=list.filter(x=>!checks[sigOf(x.r)]),okd=list.filter(x=>checks[sigOf(x.r)]);
+  $('chkTitle').textContent='Check '+z;
+  const card=(x,ok)=>{const r=x.r;return `<div class="ck${ok?' ok':''}"><h4>${esc(r.qty)} × ${esc(r.product)}<small>${esc(r.variant)} · counted by ${esc(r.by)}</small></h4>
+    ${ok?'':`<ul>${x.out.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>${!mgr&&x.sugg.length?x.sugg.map(i=>`<button class="sg" data-use="${esc(i.ref)}" data-k="${esc(r.key)}">Use this one instead:<b>${esc(i.name)}</b></button>`).join(''):''}`}
+    ${ok?`<div class="done"><span>✓ Checked by ${esc(checks[sigOf(r)])}</span><button data-undo="${esc(r.key)}">Undo</button></div>`
+      :`<div class="ckb">${mgr?'':`<button class="fix" data-fix="${esc(r.key)}">Fix it</button>`}<button class="okb" data-ok="${esc(r.key)}">It is correct</button></div>`}</div>`};
+  $('chkBody').innerHTML=`<div class="rt">${esc(loc)} · ${esc(z)}</div><p class="rs">${open.length?`${open.length} thing${open.length>1?'s':''} to check. ${mgr?'Sachin fixes them, or you tap "It is correct".':'Fix it, or tap "It is correct" after you look at the tyre.'}`:'Everything is checked. ✓'}</p>`
+    +open.map(x=>card(x,false)).join('')+(okd.length?`<div class="rsec">Checked</div>`+okd.map(x=>card(x,true)).join(''):'')
+    +(list.length?'':'<p class="rs">No problems found in this zone.</p>');
+}
+$('chkBody').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const k=b.dataset.ok||b.dataset.undo||b.dataset.fix||b.dataset.k,r=rows.get(k);if(!r)return;
+  if(b.dataset.ok||b.dataset.undo){
+    try{const j=await call('check',{loc,zone:r.zone,sig:sigOf(r),ok:!!b.dataset.ok,product:r.product});applySnap(j);drawChk()}catch(err){toast(err.message==='net'?'No internet. Try again.':err.message,1)}
+    return}
+  // fix: the zone must be open for counting
+  if(r.zone!==curZone()){
+    if(curZone()){toast('Finish '+curZone()+' first, then fix '+r.zone+'.',1);return}
+    if(!await ask('Reopen '+r.zone+' to fix it?','Nobody takes stock from '+r.zone+' while it is open. Tap Zone finished again when done.','Reopen and fix'))return;
+    await act('reopenZone',r.zone,'');if(curZone()!==r.zone)return;
+  }
+  $('chk').hidden=true;editRow(k);
+  if(b.dataset.use){const it=items.find(i=>i.ref===b.dataset.use);if(it){choose(it);const v=it.vars.find(v=>v[0]===r.variant)||(it.vars.length===1?it.vars[0]:null);year=v;for(const c of $('years').children)c.setAttribute('aria-pressed',it.vars[+c.dataset.i]===v);refresh()}}
+  window.scrollTo(0,0);
+});
+
 /* interactive report (managers) */
 let R=null,mode='report';const rf={kind:'all',zone:'',q:'',sort:'zone',max:150};
 let fromDash=false;
@@ -818,14 +918,14 @@ function drawWave(){
     area.hidden=true;if(sel)back();
     const zc=w.zones.find(z=>z.status==='Counting');
     const mrow=zn=>{const z=w.zones.find(x=>x.zone===zn);
-      if(z&&z.status==='Finished')return `<div class="zrow"><div><b>${esc(zn)}</b><span class="st done">Done</span><small>${esc(z.finishedBy)} · ${esc(tm(z.finishedAt))} · ${esc(z.items)} items · ${esc(z.units)} pcs</small></div>${zc?'<span></span>':`<button class="zlink" data-a="reopenZone" data-z="${esc(zn)}">Reopen</button>`}</div>`;
+      if(z&&z.status==='Finished')return `<div class="zrow"><div><b>${esc(zn)}</b><span class="st done">Done</span><small>${esc(z.finishedBy)} · ${esc(tm(z.finishedAt))} · ${esc(z.items)} items · ${esc(z.units)} pcs</small>${(()=>{const n=openCount(zn),t=zoneChecks(zn).length;return t?`<button class="zchk${n?'':' clean'}" data-a="check" data-z="${esc(zn)}">${n?'⚠ '+n+' to check':'✓ checked'}</button>`:''})()}</div>${zc?'<span></span>':`<button class="zlink" data-a="reopenZone" data-z="${esc(zn)}">Reopen</button>`}</div>`;
       if(z&&z.status==='Counting')return `<div class="zrow"><div><b>${esc(zn)}</b><span class="st">Counting</span><small>${esc(z.startedBy)} · since ${esc(tm(z.startedAt))}</small></div><button class="zlink" data-a="finishZone" data-z="${esc(zn)}">Mark finished</button></div>`;
       return `<div class="zrow"><div><b>${esc(zn)}</b><small>Not counted yet</small></div><span></span></div>`};
     box.innerHTML=`<div class="wcard"><h2>Count wave ${esc(w.id)}</h2><p class="sub">Started by ${esc(w.startedBy)} · ${esc(tm(w.startedAt))} · <b>${done} of ${zs.length} zones done</b>${zc?' · counting '+esc(zc.zone)+' now':''}</p>${zs.map(mrow).join('')}${zc?'<p class="sub" style="margin:12px 0 0">You can close the wave when no zone is being counted.</p>':'<button class="zbtn wide" data-a="closeWave">Close count wave and get the report</button>'}<div style="display:flex;gap:8px"><button class="zlink wide" data-a="report">Live report</button><button class="zlink wide" data-a="dash">Dashboard</button></div></div>`;
     return;
   }
   const row=zn=>{const z=w.zones.find(x=>x.zone===zn);
-    if(z&&z.status==='Finished')return `<div class="zrow"><div><b>${esc(zn)}</b><span class="st done">Done</span><small>${esc(z.finishedBy)} · ${esc(tm(z.finishedAt))} · ${esc(z.units)} pcs</small></div>${!z0?`<button class="zlink" data-a="reopenZone" data-z="${esc(zn)}">Reopen to fix</button>`:'<span></span>'}</div>`;
+    if(z&&z.status==='Finished')return `<div class="zrow"><div><b>${esc(zn)}</b><span class="st done">Done</span><small>${esc(z.finishedBy)} · ${esc(tm(z.finishedAt))} · ${esc(z.units)} pcs</small>${(()=>{const n=openCount(zn),t=zoneChecks(zn).length;return t?`<button class="zchk${n?'':' clean'}" data-a="check" data-z="${esc(zn)}">${n?'⚠ '+n+' to check':'✓ checked'}</button>`:''})()}</div>${!z0?`<button class="zlink" data-a="reopenZone" data-z="${esc(zn)}">Reopen to fix</button>`:'<span></span>'}</div>`;
     if(z&&z.status==='Counting')return `<div class="zrow"><div><b>${esc(zn)}</b><span class="st">Counting</span><small>Started by ${esc(z.startedBy)} · ${esc(tm(z.startedAt))}</small></div><span></span></div>`;
     return `<div class="zrow"><div><b>${esc(zn)}</b><small>Not counted yet</small></div>${z0?'<span></span>':`<button class="zbtn" data-a="startZone" data-z="${esc(zn)}">Start</button>`}</div>`};
   box.innerHTML=`<div class="wcard${z0?' slim':''}">${z0?`<div class="now"><span><small>Counting now</small><b>${esc(z0)}</b></span><button data-a="finishZone" data-z="${esc(z0)}">Zone finished</button></div>`:''}${z0?`<details><summary class="zlink" style="display:block;cursor:pointer">All zones · ${done} of ${zs.length} done</summary>${zs.map(row).join('')}</details>`:`<h2>Count wave ${esc(w.id)}</h2><p class="sub">Started by ${esc(w.startedBy)} · ${esc(tm(w.startedAt))} · ${done} of ${zs.length} zones done</p>${zs.map(row).join('')}${mgr?'<button class="zlink wide" data-a="closeWave">Close this count wave</button>':''}`}</div>`;
@@ -835,19 +935,22 @@ function drawWave(){
 function kindRule(){const ok=(BATTERY_ZONES[loc]||[]).includes(curZone());$('kind').hidden=!ok;if(!ok&&kind==='B')setKind('T')}
 $('wave').addEventListener('click',async e=>{
   const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,z=b.dataset.z||'',w=wv();
+  if(a==='check'){openChk(z);return}
   if(a==='report'){openReport(b.dataset.w||(w&&w.id)||'');return}
   if(a==='dash'){openDash();return}
   if(a==='startWave'&&await ask('Start a count wave at '+loc+'?','The team can then count '+loc+' zone by zone. Each wave starts from zero.','Start count wave'))act(a,'','Count wave started');
   if(a==='startZone'&&await ask('Start counting '+z+'?','Nobody takes stock from '+z+' until it is finished. Put the "Counting – do not take" sign on it.\n\nSold a tyre from it? Bill it in Odoo first, then count.','Start '+z))act(a,z,z+' started');
-  if(a==='finishZone'&&await ask(z+' finished?',(user.role==='Manager'?'Only do this if the team has counted every tyre and battery in '+z+' and forgot to tap finished.':'Is every tyre and battery in '+z+' counted?')+'\n\nAfter this, '+z+' is locked. To fix something later, tap Reopen to fix.','Yes, '+z+' is finished'))act(a,z,z+' finished and locked');
+  if(a==='finishZone'&&await ask(z+' finished?',(user.role==='Manager'?'Only do this if the team has counted every tyre and battery in '+z+' and forgot to tap finished.':'Is every tyre and battery in '+z+' counted?')+'\n\nAfter this, '+z+' is locked. To fix something later, tap Reopen to fix.','Yes, '+z+' is finished')){await act(a,z,z+' finished and locked');if(openCount(z))openChk(z)}
   if(a==='reopenZone'&&await ask('Reopen '+z+' to fix it?','You can change or delete counts in '+z+'. Nobody takes stock from it while it is open.\n\nTap Zone finished again when done.','Reopen '+z))act(a,z,z+' reopened – fix it, then tap Zone finished');
   if(a==='closeWave'){const left=(ZONES[loc]||[]).filter(zn=>!w.zones.some(x=>x.zone===zn&&x.status==='Finished'));
+    const unchk=(ZONES[loc]||[]).map(zn=>[zn,openCount(zn)]).filter(x=>x[1]);
+    if(unchk.length&&!await ask('Not everything is checked','Still to check: '+unchk.map(x=>x[0]+' ('+x[1]+')').join(', ')+'.\n\nAsk Sachin to fix them or tap "It is correct" first.','Close anyway'))return;
     if(await ask('Close count wave '+w.id+'?',(left.length?'Not counted: '+left.join(', ')+'.\n\n':'All zones are counted.\n\n')+'The report is saved in the Google Sheet and emailed to you. The next count starts from zero.','Close count wave'))act(a,'','Count wave closed – report is in the sheet')}
 });
 function onLogin(u,list,fresh,wvs){user=u;waves=wvs||{};document.querySelector('.shop .lbl').textContent=u.role==='Manager'?'Managing':'Shop';$('pinBox').hidden=true;$('hello').textContent=u.name;$('av').textContent=u.name.trim().charAt(0).toUpperCase();$('ubar').hidden=false;keep(list);db=adapter;drawLocs();renderDone();refresh();if(!fresh)pull()}
 async function login(v){
   $('pinErr').textContent='Checking…';
-  try{const j=await call('login',{pin:v});tok=j.token;exp=j.exp;ls.set('mt_tok',tok);ls.set('mt_exp',String(exp));ls.set('mt_user',JSON.stringify(j.user));ls.set('mt_waves',JSON.stringify(j.waves||{}));setAdded(j.added);onLogin(j.user,j.rows,true,j.waves)}
+  try{const j=await call('login',{pin:v});tok=j.token;exp=j.exp;ls.set('mt_tok',tok);ls.set('mt_exp',String(exp));ls.set('mt_user',JSON.stringify(j.user));ls.set('mt_waves',JSON.stringify(j.waves||{}));setAdded(j.added);checks=j.checks||{};onLogin(j.user,j.rows,true,j.waves)}
   catch(err){askPin(err.message==='bad pin'?'Wrong PIN. Try again.':err.message==='locked'?'Too many wrong PINs. Wait 15 minutes.':err.message==='net'?'No internet connection. Try again.':'Problem: '+err.message)}
 }
 $('keys').addEventListener('click',e=>{
