@@ -1,11 +1,13 @@
 /**
  * mathyo tyres stock count – Google Sheet backend
- * Paste this into the LIVE - Stock Count sheet: Extensions > Apps Script.
+ * Works from any Apps Script project: it opens the LIVE - Stock Count sheet by its ID.
  * Deploy > New deployment > Web app > Execute as: Me > Who has access: Anyone.
  *
  * Users tab:  A Name | B PIN (4 digits) | C Locations (comma separated: Al Quoz, DIP) | D Active (Yes/No)
  * Every save and delete is written to the Activity Log tab under the user's name.
  */
+// The stock sheet, opened by ID so this script works wherever it lives (and after the sheet is moved).
+const SHEET_ID = '1wYw5ZGmlKcV8fbXvN0JA6eQzMk5pdNB659lEdXBHbJg';
 const STOCK_TAB = 'Stock Count';
 const USERS_TAB = 'Users';
 const LOG_TAB = 'Activity Log';
@@ -23,7 +25,7 @@ function doPost(e) {
   const fails = Number(cache.get('fails') || 0);
   if (fails >= 30) return out({ ok: false, error: 'locked' });
 
-  const ss = SpreadsheetApp.getActive();
+  const ss = SpreadsheetApp.openById(SHEET_ID);
   const user = findUser(ss, req.pin);
   if (!user) {
     cache.put('fails', String(fails + 1), 900); // 30 wrong PINs in 15 min locks logins for 15 min
