@@ -112,6 +112,11 @@ function handle(e) {
     if (!manager) return out({ ok: false, error: 'not allowed' });
     return out(Object.assign({ ok: true }, dashboardData(ss, sh, loc)));
   }
+  // Wave dashboard for Managers: one wave in full, the wave before it (per product) and every wave's totals.
+  if (req.action === 'wdash') {
+    if (!manager) return out({ ok: false, error: 'not allowed' });
+    return out(Object.assign({ ok: true }, waveDash(ss, sh, loc, String(req.wave || ''))));
+  }
   if (req.action === 'report') {
     if (!manager) return out({ ok: false, error: 'not allowed' });
     return out(Object.assign({ ok: true }, reportData(ss, sh, loc, String(req.wave || ''))));
@@ -256,6 +261,21 @@ function openWave(ss, loc) {
 }
 
 // Every wave of a shop with units and items per zone, newest first.
+function waveDash(ss, sh, loc, waveId) {
+  const sum = dashboardData(ss, sh, loc);          // all waves, newest first, with totals
+  const r = reportData(ss, sh, loc, waveId);       // the chosen wave in full
+  if (!r.wave) return { zones: sum.zones, waves: sum.waves, wave: null, zoneRows: [], items: [], prev: null };
+  const i = sum.waves.findIndex(w => w.id === r.wave.id);
+  const pw = i >= 0 ? sum.waves[i + 1] : null;     // the wave before it
+  let prev = null;
+  if (pw) {
+    const pr = reportData(ss, sh, loc, pw.id), q = {};
+    pr.items.forEach(it => { q[it.ref] = (q[it.ref] || 0) + it.qty; });
+    prev = { id: pw.id, qty: q, units: pw.units };
+  }
+  return { zones: sum.zones, waves: sum.waves, wave: r.wave, zoneRows: r.zones, items: r.items, prev: prev };
+}
+
 function dashboardData(ss, sh, loc) {
   const ws = ss.getSheetByName(WAVES_TAB);
   const last = ws.getLastRow();

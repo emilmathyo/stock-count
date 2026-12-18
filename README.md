@@ -103,3 +103,9 @@ Until the secrets exist, the workflow skips itself.
 ## Zone checks (Sachin + Geema)
 The app flags only likely mistakes (yellow "!" in the list, as soon as a count is saved): a size that cannot exist (e.g. 196/65R15), a brand or model one or two letters away from a known one (Bridgstone, Primcy 4), a tyre already in the list under the same name, a year in the name, an unusual year, 0 or 100+ pcs. Real brands (built-in list of tyre brands sold worldwide and in the UAE, plus the Product Master) and new sizes or models are not flagged.
 Sachin taps **Fix it** (the zone reopens and the count opens for editing), picks a suggestion, or taps **It is correct**. Geema sees the same list from the zone's "⚠ to check" button and can also tap It is correct. Confirmations are stored in the **Checks** tab. Closing a wave with unchecked items asks Geema first.
+
+## Geema's dashboard (wave by wave)
+Geema taps **Dashboard** on the shop screen and picks a wave at the top. Three tabs:
+- **Stock list** – the "book": one line per tyre with all years and zones added together, grouped by size (rim, width, profile), with the split by year and zone, and the change since the previous wave. Search, sort (size, brand, most stock, biggest change), filter by zone, "Split by year", CSV download.
+- **Overview** – pcs counted and change vs last wave, kinds of tyre and sizes, zones done, pcs per zone (tap to open that zone's stock), brands, rim sizes, tyre years, pcs per wave, biggest changes.
+- **Team** – per person: zones, lines, pcs, time, lines per hour; per zone: who counted, when, how long.

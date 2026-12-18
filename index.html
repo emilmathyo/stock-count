@@ -341,6 +341,36 @@ details>summary.zlink::after{content:"▾"}details[open]>summary.zlink::after{co
 #busy .bx{display:flex;flex-direction:column;align-items:center;gap:14px;padding:26px 30px;border-radius:20px;color:#fff;background:linear-gradient(160deg,#2e2e2e 0%,#151515 55%,#0a0a0a 100%);border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 60px rgba(0,0,0,.6);min-width:200px}
 #busy b{font-size:16px}
 #save .tyre{margin-right:8px}
+
+/* wave dashboard */
+.dhead{margin-bottom:6px}.dtabs{margin:6px 0 4px}
+.seg2{display:flex;background:var(--card);border-radius:12px;padding:3px;gap:3px}
+.seg2 button{flex:1;min-height:42px;border-radius:10px;background:none;color:var(--ink);font-weight:700;font-size:15px}
+.seg2 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.dctl{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.dctl input{min-height:46px;font-size:16px}
+.drow{display:flex;gap:8px}.drow select{flex:1;min-width:0;min-height:46px;font:inherit;font-size:15px;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:0 10px}
+.drow .navb{flex:none;white-space:nowrap}.navb.on{background:var(--ink)!important;color:var(--bg)!important}
+.rsum{color:var(--mute);font-size:14px;margin:6px 0}
+.book{border-top:1px solid var(--line)}
+.bg{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0 4px;border-bottom:2px solid var(--ink);position:sticky;top:56px;background:var(--bg);z-index:1}
+.bg b{font:700 17px "Space Grotesk",sans-serif}.bg span{color:var(--mute);font-size:13px;font-weight:600}
+.bl{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.bq{font:700 22px "Space Grotesk",sans-serif;text-align:center;background:var(--card);border-radius:10px;padding:4px 0}
+.bn{font-size:14px;font-weight:600;line-height:1.3}.bn small{display:block;color:var(--mute);font-size:12px;font-weight:500}
+.bn i{font-style:normal;font-size:11px;font-weight:700;border:1.5px solid var(--ink);border-radius:999px;padding:0 6px;margin-left:4px}
+.bn i.nw{border-color:#ffb020;color:#ffb020}
+.bc em{font-style:normal;font-weight:800;font-size:13px;border-radius:999px;padding:3px 8px;background:var(--card);color:var(--mute)}
+.bc em.up{background:#123d20;color:#7ee29a}.bc em.dn{background:#4a1717;color:#ff9b9b}
+.kpi.k4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dgrid section{min-width:0}
+@media (min-width:700px){.kpi.k4{grid-template-columns:repeat(4,minmax(0,1fr))}.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}}
+.tr{display:flex;align-items:flex-end;gap:8px;height:120px;padding-top:6px}
+.tb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;background:none;color:var(--ink);min-height:0;padding:0}
+.tb i{display:block;width:100%;max-width:38px;background:var(--line);border-radius:6px 6px 2px 2px}.tb.on i{background:var(--ink)}
+.tb b{font-size:12px}.tb span{font-size:10px;color:var(--mute)}
+.dt{width:100%;border-collapse:collapse;font-size:13px}.dt th{text-align:start;color:var(--mute);font-weight:600;padding:6px 4px;border-bottom:2px solid var(--ink)}
+.dt td{padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}.dt td:nth-child(n+3),.dt th:nth-child(n+3){text-align:end}
 </style>
 <div id="rep" hidden><div class="rh"><button id="repX">‹ Back</button><b id="repTitle">Report</b><select id="repWave" aria-label="Choose a count wave"></select></div><div id="repBody"></div></div>
 <div id="chk" hidden><div class="rh"><button id="chkX">‹ Back</button><b id="chkTitle">Check</b></div><div id="chkBody"></div></div>
@@ -348,7 +378,7 @@ details>summary.zlink::after{content:"▾"}details[open]>summary.zlink::after{co
 <div id="busy" hidden><div class="bx"><span class="tyre big"></span><b id="busyT">Please wait…</b></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=33"></script>
+<script src="config.js?v=35"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -918,7 +948,7 @@ addEventListener('popstate',()=>{
   else if(n==='shop')$('shopBox').hidden=true;
   setGuard();
 });
-$('repWave').addEventListener('change',()=>openReport($('repWave').value));
+$('repWave').addEventListener('change',()=>mode==='dash'?openDash($('repWave').value):openReport($('repWave').value));
 function repItems(){
   const q=norm(rf.q);
   let it=R.items.filter(i=>(rf.kind==='all'||(rf.kind==='T'?i.cat.startsWith('Tyre'):i.cat.startsWith('Battery')))&&(!rf.zone||i.zone===rf.zone)&&(!q||norm(i.product+' '+i.ref+' '+i.by).includes(q)));
@@ -966,40 +996,153 @@ $('repBody').addEventListener('click',e=>{
 $('repBody').addEventListener('change',e=>{if(e.target.id==='repSort'){rf.sort=e.target.value;drawReport()}});
 let repT;$('repBody').addEventListener('input',e=>{if(e.target.id!=='repQ')return;rf.q=e.target.value;clearTimeout(repT);repT=setTimeout(()=>{const pos=e.target.selectionStart;drawReport();const n=$('repQ');n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}},250)});
 
-/* dashboard (managers): every wave and the stock in each zone */
-let D=null,dsort='zone';
-async function openDash(){
-  fromDash=false;$('rep').hidden=false;openLayer('rep');$('repWave').hidden=true;$('repTitle').textContent='Dashboard';$('repBody').innerHTML=ld('Loading the dashboard…');$('rep').scrollTo(0,0);
-  mode='dash';
-  try{D=await call('dashboard',{loc});drawDash()}
+/* dashboard (managers): one wave at a time – stock list (the book), overview, team */
+let D=null;const DS={tab:'book',q:'',sort:'size',kind:'T',zone:'',split:false,max:200};
+function sizeKey(sz){ // rim, width, profile – the order of a tyre book
+  const v=String(sz).toUpperCase();let m=v.match(/^(\d{3})\/(\d{2})Z?R(\d{2}(?:\.5)?)/);
+  if(m)return[+m[3],+m[1],+m[2]];
+  m=v.match(/^(\d{2})X(\d{1,2}(?:\.\d+)?)R(\d{2})/);if(m)return[+m[3],+m[1]*25.4,+m[2]];
+  m=v.match(/^(\d{1,2}(?:\.\d{2})?|\d{4})R(\d{2}(?:\.5)?)/);if(m){let w=+m[1];if(w>=100&&!/\./.test(m[1]))w=w/100;return[+m[2],w*25.4,100]}
+  m=v.match(/^(\d{3})R(\d{2})/);if(m)return[+m[2],+m[1],100];
+  return[999,0,0];
+}
+function rimOf(sz){const k=sizeKey(sz);return k[0]===999?'Other':'R'+k[0]}
+function metaOf(it){
+  const m=items.find(x=>x.ref===it.ref)||added.find(x=>x.ref===it.ref);
+  if(m)return{sz:m.sz||String(it.product).split(' ')[0],ls:m.ls||'',brand:m.brand||'',pattern:m.pattern||''};
+  return rowMeta(it);
+}
+async function openDash(wave){
+  fromDash=false;mode='dash';$('rep').hidden=false;openLayer('rep');$('repWave').hidden=false;$('repTitle').textContent='Dashboard';$('repBody').innerHTML=ld('Loading the dashboard…');$('rep').scrollTo(0,0);
+  try{D=await call('wdash',{loc,wave:wave||''});DS.zone='';DS.q='';DS.max=200;drawDash()}
   catch(e){$('repBody').innerHTML='<p class="rs" style="margin-top:20px">Could not load the dashboard. '+esc(e.message==='net'?'Check internet.':e.message)+'</p>'}
 }
+// one line per tyre: years and zones added together (14 + 2 = 16)
+function bookLines(){
+  const lines=new Map();
+  for(const it of D.items){
+    const T=!it.cat.startsWith('Battery');if((DS.kind==='T')!==T)continue;
+    const k=DS.split?it.ref+'|'+it.variant:it.ref;let l=lines.get(k);
+    if(!l){const m=metaOf(it);l={ref:it.ref,name:it.product,m,qty:0,years:{},zones:{},year:DS.split?it.variant:'',isNew:/NEW/.test(it.cat)};lines.set(k,l)}
+    l.qty+=it.qty;l.years[it.variant]=(l.years[it.variant]||0)+it.qty;l.zones[it.zone]=(l.zones[it.zone]||0)+it.qty;
+  }
+  let a=[...lines.values()];
+  if(D.prev)a.forEach(l=>{l.prev=DS.split?null:(D.prev.qty[l.ref]||0)});
+  if(DS.zone)a=a.filter(l=>l.zones[DS.zone]);
+  const t=DS.q.trim().toLowerCase().split(/\s+/).map(norm).filter(Boolean);
+  if(t.length)a=a.filter(l=>{const h=norm(l.name)+' '+norm(l.ref);return t.every(x=>h.includes(x))});
+  const byName=(x,y)=>(x.m.brand||'').localeCompare(y.m.brand||'')||(x.m.pattern||'').localeCompare(y.m.pattern||'')||String(x.m.ls).localeCompare(String(y.m.ls))||String(y.year).localeCompare(String(x.year));
+  const bySize=(x,y)=>{const p=sizeKey(x.m.sz),q=sizeKey(y.m.sz);return p[0]-q[0]||p[1]-q[1]||p[2]-q[2]||String(x.m.sz).localeCompare(String(y.m.sz))};
+  if(DS.sort==='size')a.sort((x,y)=>bySize(x,y)||byName(x,y));
+  else if(DS.sort==='brand')a.sort((x,y)=>byName(x,y)||bySize(x,y));
+  else if(DS.sort==='qty')a.sort((x,y)=>y.qty-x.qty||bySize(x,y));
+  else if(DS.sort==='change')a.sort((x,y)=>Math.abs(y.qty-(y.prev||0))-Math.abs(x.qty-(x.prev||0)));
+  return a;
+}
+const zoneShort=z=>String(z).replace('Zone ','');
+function chg(n){return n>0?`<em class="up">+${n}</em>`:n<0?`<em class="dn">${n}</em>`:''}
 function drawDash(){
-  mode='dash';
-  $('repWave').hidden=true;$('repTitle').textContent='Dashboard';
-  const W=D.waves,zs=D.zones||[];
-  if(!W.length){$('repBody').innerHTML='<div class="rt">'+esc(loc)+'</div><p class="rs">No count waves yet. Start one from the shop screen.</p>';return}
-  const cur=W[0],prev=W[1],cols=W.slice(0,4);
-  const zu=(w,z)=>(w.zones[z]||{}).units||0,diff=(a,b)=>{const d=a-b;return d>0?'+'+d:String(d)};
-  let rowsZ=zs.map(z=>({z,u:zu(cur,z),p:prev?zu(prev,z):null}));
-  if(dsort==='most')rowsZ.sort((a,b)=>b.u-a.u);else if(dsort==='change'&&prev)rowsZ.sort((a,b)=>Math.abs(b.u-b.p)-Math.abs(a.u-a.p));
-  const mx=Math.max(1,...rowsZ.map(r=>r.u));
-  $('repBody').innerHTML=`<div class="rt">${esc(loc)}</div><p class="rs">${W.length} count wave${W.length>1?'s':''} · latest ${esc(cur.id)}${cur.status==='Open'?' (open now)':''}</p>
-  <div class="kpi"><div><b>${cur.units}</b><span>units in latest wave</span></div><div><b>${prev?diff(cur.units,prev.units):'–'}</b><span>${prev?'vs '+esc(prev.id):'no earlier wave'}</span></div>
-  <div><b>${cur.done}/${zs.length}</b><span>zones finished</span></div><div><b>${cur.items}</b><span>items counted</span></div></div>
-  <div class="rsec" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>Stock per zone · latest wave · tap a zone</span>
-  <select id="dSort" style="color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px;min-height:36px;font-size:13px"><option value="zone"${dsort==='zone'?' selected':''}>By zone</option><option value="most"${dsort==='most'?' selected':''}>Most stock</option>${prev?`<option value="change"${dsort==='change'?' selected':''}>Biggest change</option>`:''}</select></div>
-  ${rowsZ.map(r=>`<button class="zb" data-dz="${esc(r.z)}"><span class="zn">${esc(r.z)}${prev?`<small>${r.u===r.p?'same as last wave':esc(diff(r.u,r.p))+' vs last wave'}</small>`:''}</span><span class="bar"><i style="width:${(r.u/mx*100).toFixed(1)}%"></i></span><span class="zu">${r.u}</span></button>`).join('')}
-  ${cols.length>1?`<div class="rsec">Zones across waves (units)</div><div class="scroll"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th style="text-align:start;padding:6px 4px;border-bottom:2px solid var(--ink)">Zone</th>${cols.map(w=>`<th style="text-align:end;padding:6px 4px;border-bottom:2px solid var(--ink);white-space:nowrap">${esc(w.id.replace(/^[A-Z]+-/,''))}</th>`).join('')}</tr></thead><tbody>${zs.map(z=>`<tr><td style="padding:6px 4px;border-bottom:1px solid var(--line)">${esc(z)}</td>${cols.map(w=>`<td style="text-align:end;padding:6px 4px;border-bottom:1px solid var(--line);font-weight:${w===cur?700:400}">${zu(w,z)}</td>`).join('')}</tr>`).join('')}<tr><td style="padding:6px 4px;font-weight:700">Total</td>${cols.map(w=>`<td style="text-align:end;padding:6px 4px;font-weight:700">${w.units}</td>`).join('')}</tr></tbody></table></div>`:''}
-  <div class="rsec">All count waves · tap one for its report</div>
-  ${W.map(w=>`<button class="zb" data-dw="${esc(w.id)}" style="grid-template-columns:minmax(0,1fr) auto"><span class="zn">${esc(w.id)}<small>${w.status==='Open'?'Open now':'Closed '+esc(tm(w.closedAt))+' by '+esc(w.closedBy)} · ${w.done}/${zs.length} zones · ${w.items} item${w.items===1?'':'s'}</small></span><span class="zu">${w.units}</span></button>`).join('')}`;
+  mode='dash';$('repTitle').textContent='Dashboard';$('repWave').hidden=false;
+  $('repWave').innerHTML=D.waves.map(x=>`<option value="${esc(x.id)}"${D.wave&&x.id===D.wave.id?' selected':''}>${esc(x.id)}${x.status==='Open'?' (open)':''}</option>`).join('');
+  if(!D.wave){$('repBody').innerHTML='<div class="rt">'+esc(loc)+'</div><p class="rs">No count waves yet. Start one from the shop screen.</p>';return}
+  const w=D.wave,tabs=[['book','Stock list'],['over','Overview'],['team','Team']];
+  $('repBody').innerHTML=`<div class="dhead"><div class="rt">${esc(loc)} · ${esc(w.id)}</div>
+    <p class="rs">${w.status==='Open'?'Open now – updates as the team counts':'Closed '+esc(tm(w.closedAt))+' by '+esc(w.closedBy)}${D.prev?' · compared with '+esc(D.prev.id):''}</p>
+    <div class="seg2 dtabs" id="dTabs">${tabs.map(([k,l])=>`<button data-t="${k}" aria-pressed="${DS.tab===k}">${l}</button>`).join('')}</div></div>
+    <div id="dBody">${DS.tab==='book'?dashBook():DS.tab==='over'?dashOver():dashTeam()}</div>`;
+}
+function dashBook(){
+  const a=bookLines(),sum=a.reduce((s,l)=>s+l.qty,0),shown=a.slice(0,DS.max),hasB=D.items.some(i=>i.cat.startsWith('Battery'));
+  const zs=(D.zones||[]).filter(z=>D.items.some(i=>i.zone===z));
+  let out=`<div class="dctl">
+    ${hasB?`<div class="seg2" id="dKind">${[['T','Tyres'],['B','Batteries']].map(([k,l])=>`<button data-k="${k}" aria-pressed="${DS.kind===k}">${l}</button>`).join('')}</div>`:''}
+    <input id="dQ" type="search" placeholder="Search size, brand or model" value="${esc(DS.q)}" autocomplete="off">
+    <div class="drow"><select id="dSort" aria-label="Sort"><option value="size"${DS.sort==='size'?' selected':''}>By size</option><option value="brand"${DS.sort==='brand'?' selected':''}>By brand</option><option value="qty"${DS.sort==='qty'?' selected':''}>Most stock</option>${D.prev?`<option value="change"${DS.sort==='change'?' selected':''}>Biggest change</option>`:''}</select>
+    <select id="dZone" aria-label="Zone"><option value="">All zones</option>${zs.map(z=>`<option${DS.zone===z?' selected':''}>${esc(z)}</option>`).join('')}</select>
+    <button class="navb${DS.split?' on':''}" id="dSplit" aria-pressed="${DS.split}">Split by year</button></div></div>
+    <p class="rsum">${a.length} ${DS.kind==='B'?(a.length===1?'battery':'batteries'):(a.length===1?'tyre':'tyres')} · <b>${sum} pcs</b>${DS.zone?' in '+esc(DS.zone):''}</p><div class="book">`;
+  let grp='';
+  for(const l of shown){
+    const g=DS.sort==='size'?l.m.sz:DS.sort==='brand'?l.m.brand:'';
+    if(g!==grp&&g){grp=g;const gt=a.filter(x=>(DS.sort==='size'?x.m.sz:x.m.brand)===g);out+=`<div class="bg"><b>${esc(g)}</b><span>${gt.reduce((s,x)=>s+x.qty,0)} pcs${gt.length>1?' · '+gt.length+' kinds':''}</span></div>`}
+    const label=DS.sort==='size'?String(l.name).split(' ').slice(1).join(' '):l.name;
+    const yrs=Object.entries(l.years).sort((x,y)=>String(y[0]).localeCompare(String(x[0])));
+    const zz=Object.entries(l.zones);
+    const parts=[(!DS.split&&yrs.length>1)||(!DS.split&&yrs.length===1)?yrs.map(([y,q])=>yrs.length>1?`${esc(y)}: ${q}`:esc(y)).join(' · '):'',
+      zz.length>1?zz.map(([z,q])=>`${esc(z)}: ${q}`).join(' · '):esc(zz[0][0])].filter(Boolean).join(' &nbsp;|&nbsp; ');
+    out+=`<div class="bl"><span class="bq">${l.qty}</span><span class="bn">${esc(label)}${DS.split?' <i>'+esc(l.year)+'</i>':''}${l.isNew?' <i class="nw">new</i>':''}<small>${parts}</small></span>${D.prev&&!DS.split?`<span class="bc">${chg(l.qty-(l.prev||0))||'<em>=</em>'}</span>`:''}</div>`;
+  }
+  out+='</div>';
+  if(a.length>shown.length)out+=`<button class="rbtn" id="dMore" style="background:var(--card);color:var(--ink)">Show ${Math.min(200,a.length-shown.length)} more</button>`;
+  out+=`<button class="rbtn" id="dCsv">Download this list (CSV)</button>`;
+  return out;
+}
+function bars(rows,opt){ // rows: [label, value, sub?]
+  const mx=Math.max(1,...rows.map(r=>r[1]));
+  return rows.map(r=>`<${opt&&opt.tap?'button':'div'} class="zb"${opt&&opt.tap?` data-${opt.tap}="${esc(r[0])}"`:''}><span class="zn">${esc(r[0])}${r[2]?`<small>${r[2]}</small>`:''}</span><span class="bar"><i style="width:${(r[1]/mx*100).toFixed(1)}%"></i></span><span class="zu">${r[1]}</span></${opt&&opt.tap?'button':'div'}>`).join('');
+}
+function dashOver(){
+  const it=D.items,T=it.filter(i=>!i.cat.startsWith('Battery')),B=it.filter(i=>i.cat.startsWith('Battery'));
+  const sum=a=>a.reduce((s,i)=>s+i.qty,0),units=sum(it),tyU=sum(T);
+  const refs=new Set(T.map(i=>i.ref)),sizes=new Set(T.map(i=>metaOf(i).sz));
+  const done=D.zoneRows.filter(z=>z.status==='Finished').length,zs=D.zones||[];
+  const grp=(a,f)=>{const m={};for(const i of a){const k=f(i);m[k]=(m[k]||0)+i.qty}return Object.entries(m)};
+  const zoneR=zs.map(z=>{const a=it.filter(i=>i.zone===z),st=(D.zoneRows.find(x=>x.zone===z)||{}).status;return[z,sum(a),(st==='Finished'?'Done':st==='Counting'?'Counting':'Not counted')+(a.length?' · '+new Set(a.map(i=>i.ref)).size+' kind'+(new Set(a.map(i=>i.ref)).size===1?'':'s'):'')]});
+  let br=grp(T,i=>metaOf(i).brand||'Other').sort((a,b)=>b[1]-a[1]);
+  if(br.length>8){const rest=br.slice(8).reduce((s,x)=>s+x[1],0);br=br.slice(0,8).concat([[br.length-8===1?br[8][0]:`Other ${br.length-8} brands`,rest]])}
+  const rims=grp(T,i=>rimOf(metaOf(i).sz)).sort((a,b)=>(parseFloat(a[0].slice(1))||999)-(parseFloat(b[0].slice(1))||999));
+  const yrs=grp(T,i=>i.variant).sort((a,b)=>String(b[0]).localeCompare(String(a[0])));
+  const pct=v=>tyU?Math.round(v/tyU*100)+'%':'';
+  const trend=D.waves.slice(0,8).reverse();
+  const tmx=Math.max(1,...trend.map(x=>x.units));
+  let ch='';
+  if(D.prev){const now={};T.forEach(i=>{now[i.ref]=(now[i.ref]||0)+i.qty});const all=new Set([...Object.keys(now),...Object.keys(D.prev.qty)]);
+    const nm={};it.forEach(i=>nm[i.ref]=i.product);
+    const d=[...all].map(r=>[r,(now[r]||0)-(D.prev.qty[r]||0)]).filter(x=>x[1]).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,6);
+    ch=d.length?`<div class="rsec">Biggest changes since ${esc(D.prev.id)}</div><div class="book">`+d.map(([r,n])=>`<div class="bl"><span class="bq">${now[r]||0}</span><span class="bn">${esc(nm[r]||r)}<small>was ${D.prev.qty[r]||0}${!now[r]?' · not counted now':''}</small></span><span class="bc">${chg(n)}</span></div>`).join('')+'</div>':''}
+  const dlt=D.prev?units-D.prev.units:null;
+  return `<div class="kpi k4"><div><b>${units}</b><span>pcs counted</span></div><div><b>${dlt===null?'–':(dlt>0?'+':'')+dlt}</b><span>${D.prev?'vs last wave':'first wave'}</span></div>
+    <div><b>${refs.size}</b><span>kinds of tyre · ${sizes.size} sizes</span></div><div><b>${done}/${zs.length}</b><span>zones done</span></div></div>
+    ${B.length?`<p class="rs" style="margin:8px 0 0">Tyres ${tyU} pcs · batteries ${sum(B)} pcs</p>`:''}
+    <div class="dgrid">
+    <section><div class="rsec">Pcs per zone · tap to see its stock</div>${bars(zoneR,{tap:'dz'})}</section>
+    <section><div class="rsec">Brands</div>${bars(br.map(x=>[x[0],x[1],pct(x[1])]))}</section>
+    <section><div class="rsec">Rim sizes</div>${bars(rims.map(x=>[x[0],x[1],pct(x[1])]))}</section>
+    <section><div class="rsec">Tyre year (DOT)</div>${bars(yrs.map(x=>[x[0],x[1],pct(x[1])]))}</section>
+    ${trend.length>1?`<section><div class="rsec">Pcs per wave</div><div class="tr">${trend.map(x=>`<button class="tb${x.id===D.wave.id?' on':''}" data-dw="${esc(x.id)}"><b>${x.units}</b><i style="height:${Math.max(4,x.units/tmx*70)}px"></i><span>${esc(x.id.replace(/^[A-Z]+-\d{4}-/,''))}</span></button>`).join('')}</div></section>`:''}
+    </div>${ch}`;
+}
+function dashTeam(){
+  const it=D.items,people={},sum=a=>a.reduce((s,i)=>s+i.qty,0);
+  for(const i of it){const p=people[i.by]=people[i.by]||{lines:0,units:0,zones:{},times:{}};p.lines++;p.units+=i.qty;p.zones[i.zone]=1;(p.times[i.zone]=p.times[i.zone]||[]).push(new Date(i.at).getTime())}
+  const hrs=ms=>ms/3600000,fmt=ms=>{const m=Math.round(ms/60000);return m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'};
+  const rows=Object.entries(people).map(([n,p])=>{const ms=Object.values(p.times).reduce((s,t)=>s+(Math.max(...t)-Math.min(...t))+60000,0);return{n,...p,ms,rate:p.lines/Math.max(hrs(ms),1/60)}}).sort((a,b)=>b.units-a.units);
+  const zr=D.zoneRows.map(z=>{const a=it.filter(i=>i.zone===z.zone);const s=new Date(z.startedAt).getTime(),f=z.finishedAt?new Date(z.finishedAt).getTime():0;return{...z,lines:a.length,units:sum(a),ms:f&&s?f-s:0}});
+  return `<div class="rsec">Who counted what</div>
+    <table class="dt"><thead><tr><th>Person</th><th>Zones</th><th>Lines</th><th>Pcs</th><th>Time</th><th>Lines / hour</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td><b>${esc(r.n)}</b></td><td>${Object.keys(r.zones).map(zoneShort).map(esc).join(', ')}</td><td>${r.lines}</td><td>${r.units}</td><td>${fmt(r.ms)}</td><td>${Math.round(r.rate)}</td></tr>`).join('')||'<tr><td colspan="6">Nothing counted yet.</td></tr>'}</tbody></table>
+    <p class="rs" style="margin-top:6px">Time = from a person's first to last save in each zone. Lines = tyre + year + zone saved.</p>
+    <div class="rsec">Zones</div>
+    <table class="dt"><thead><tr><th>Zone</th><th>Counted by</th><th>Started</th><th>Took</th><th>Lines</th><th>Pcs</th></tr></thead><tbody>
+    ${zr.map(z=>`<tr><td><b>${esc(zoneShort(z.zone))}</b></td><td>${esc(z.startedBy)}${z.finishedBy&&z.finishedBy!==z.startedBy?' / '+esc(z.finishedBy):''}</td><td>${esc(tm(z.startedAt))}</td><td>${z.status==='Finished'?fmt(z.ms):'counting'}</td><td>${z.lines}</td><td>${z.units}</td></tr>`).join('')||'<tr><td colspan="6">No zone started yet.</td></tr>'}</tbody></table>`;
 }
 $('repBody').addEventListener('click',e=>{
   if(mode!=='dash')return;
-  const z=e.target.closest('[data-dz]');if(z&&D){openReport(D.waves[0].id,z.dataset.dz,true);return}
-  const w=e.target.closest('[data-dw]');if(w){openReport(w.dataset.dw,'',true)}
+  const t=e.target.closest('[data-t]');if(t&&t.closest('#dTabs')){DS.tab=t.dataset.t;drawDash();return}
+  const k=e.target.closest('#dKind [data-k]');if(k){DS.kind=k.dataset.k;DS.max=200;drawDash();return}
+  if(e.target.closest('#dSplit')){DS.split=!DS.split;drawDash();return}
+  if(e.target.closest('#dMore')){DS.max+=200;drawDash();return}
+  const z=e.target.closest('[data-dz]');if(z){DS.zone=z.dataset.dz;DS.tab='book';drawDash();$('rep').scrollTo(0,0);return}
+  const w=e.target.closest('[data-dw]');if(w){openDash(w.dataset.dw);return}
+  if(e.target.closest('#dCsv')){
+    const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',a=bookLines();
+    const lines=[['Size','Brand','Model','Load/Speed','Product','Internal Reference',DS.split?'Year':'Years','Zones','Pcs',D.prev?'Pcs last wave':''].filter(Boolean).map(q).join(',')]
+      .concat(a.map(l=>[l.m.sz,l.m.brand,l.m.pattern,l.m.ls,l.name,l.ref,DS.split?l.year:Object.entries(l.years).map(([y,n])=>y+': '+n).join('; '),Object.entries(l.zones).map(([z,n])=>z+': '+n).join('; '),l.qty].concat(D.prev?[DS.split?'':(l.prev||0)]:[]).map(q).join(',')));
+    const el=document.createElement('a');el.href=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv'}));el.download=`Stock ${loc} ${D.wave.id}.csv`;document.body.appendChild(el);el.click();setTimeout(()=>{URL.revokeObjectURL(el.href);el.remove()},1000);
+  }
 });
-$('repBody').addEventListener('change',e=>{if(mode==='dash'&&e.target.id==='dSort'){dsort=e.target.value;drawDash()}});
+$('repBody').addEventListener('change',e=>{if(mode!=='dash')return;if(e.target.id==='dSort'){DS.sort=e.target.value;drawDash()}if(e.target.id==='dZone'){DS.zone=e.target.value;drawDash()}});
+let dT;$('repBody').addEventListener('input',e=>{if(mode!=='dash'||e.target.id!=='dQ')return;DS.q=e.target.value;DS.max=200;clearTimeout(dT);dT=setTimeout(()=>{const pos=e.target.selectionStart;$('dBody').innerHTML=dashBook();const n=$('dQ');n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}},200)});
 
 /* count waves and zones */
 const tm=d=>{try{return d?new Date(d).toLocaleString([], {weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}catch(e){return ''}};
