@@ -271,7 +271,7 @@ header :focus-visible{outline-color:#fff}
 <div id="ask" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT"></h3><p id="askP"></p><button id="askOk"></button><button id="askNo">Cancel</button></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=20"></script>
+<script src="config.js?v=21"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -428,6 +428,9 @@ const uniq=a=>[...new Set(a.filter(Boolean))];
 const LISR=/^(\d{2,3}(\/\d{2,3})?(ZR|[JKLMNPQRSTUHVWYZ])|\d{1,2}PR)$/;
 const TRUCK=/^(\d{1,4}(\.\d{1,2})?(\/\d{2})?|\d{2}X\d{1,2}(\.\d{1,2})?)[R-]\d{2}(\.5)?C?$/;
 // A typed brand close to a known one ("Brodgestone") is checked before it becomes a new brand.
+// a year typed into a name (2026, RP682026) – the year is chosen in its own step
+function hasYear(v){return (String(v).match(/\d+/g)||[]).some(d=>{const y=+d.slice(-4);return d.length>=4&&y>=2010&&y<=2035})}
+const YEAR_MSG='Do not write the year here. You choose the year in the next steps.';
 async function brandCheck(v,all){
   const same=all.find(x=>norm(x)===norm(v));if(same)return same;
   const n=norm(v),near=all.map(x=>[dist(n,norm(x)),x]).filter(([d,x])=>d<=Math.max(1,Math.floor(norm(x).length/4))).sort((a,b)=>a[0]-b[0])[0];
@@ -463,7 +466,7 @@ function drawW(){
     if(W.otherBrand){
       b.innerHTML=`<h3>Type the brand name</h3><p class="hint">Write it exactly as on the battery. Example: Varta</p><input id="ob" autocomplete="off" value="${esc(W.brand||'')}"><p class="err" id="obErr"></p><button class="next" id="obNext">Next</button><button class="link" id="obList">Back to the brand list</button>`;
       $('obList').onclick=()=>{W.otherBrand=false;drawW()};
-      $('obNext').onclick=async()=>{const v=$('ob').value.trim().replace(/\s+/g,' ');if(v.length<2||!/[a-z]/i.test(v)){$('obErr').textContent='Type the brand name (at least 2 letters).';return}W.brand=await brandCheck(v,all);go(3-1)};
+      $('obNext').onclick=async()=>{const v=$('ob').value.trim().replace(/\s+/g,' ');if(v.length<2||!/[a-z]/i.test(v)){$('obErr').textContent='Type the brand name (at least 2 letters).';return}if(hasYear(v)){$('obErr').textContent=YEAR_MSG;return}W.brand=await brandCheck(v,all);go(3-1)};
       return;
     }
     b.innerHTML=`<h3>Which brand?</h3><div class="grid" id="bl">${all.map(x=>`<button class="chip" data-b="${esc(x)}" aria-pressed="${W.brand===x}">${esc(x)}</button>`).join('')}</div><button class="link" id="obOpen">Brand is not in this list</button>`;
@@ -537,7 +540,7 @@ function drawW(){
     if(W.otherBrand){
       b.innerHTML=`<h3>Type the brand name</h3><p class="hint">Write it exactly as on the tyre. Example: Michelin</p><input id="ob" autocomplete="off" value="${esc(W.brand||'')}"><p class="err" id="obErr"></p><button class="next" id="obNext">Next</button><button class="link" id="obList">Back to the brand list</button>`;
       $('obList').onclick=()=>{W.otherBrand=false;drawW()};
-      $('obNext').onclick=async()=>{const v=$('ob').value.trim().replace(/\s+/g,' ');if(v.length<2||!/[a-z]/i.test(v)){$('obErr').textContent='Type the brand name (at least 2 letters).';return}
+      $('obNext').onclick=async()=>{const v=$('ob').value.trim().replace(/\s+/g,' ');if(v.length<2||!/[a-z]/i.test(v)){$('obErr').textContent='Type the brand name (at least 2 letters).';return}if(hasYear(v)){$('obErr').textContent=YEAR_MSG;return}
         W.brand=await brandCheck(v,all);go(2)};
       return;
     }
@@ -553,7 +556,7 @@ function drawW(){
     const paint=()=>{const t=norm($('pq').value);const m=known.filter(x=>!t||norm(x).includes(t));$('pl').innerHTML=m.length?('<p class="hint" style="grid-column:1/-1">Tap it if it is one of these:</p>'+m.slice(0,30).map(x=>`<button class="chip" data-p="${esc(x)}">${esc(x)}</button>`).join('')):''};
     $('pq').oninput=paint;paint();
     $('pl').onclick=e=>{const x=e.target.closest('button');if(!x)return;W.pattern=x.dataset.p;go(3)};
-    $('pNext').onclick=()=>{const v=$('pq').value.trim().replace(/\s+/g,' ');if(v.length<2){$('pErr').textContent='Type the model name (at least 2 letters or numbers).';return}const same=known.find(x=>norm(x)===norm(v));W.pattern=same||v;go(3)};
+    $('pNext').onclick=()=>{const v=$('pq').value.trim().replace(/\s+/g,' ');if(v.length<2){$('pErr').textContent='Type the model name (at least 2 letters or numbers).';return}if(hasYear(v)&&!known.some(x=>norm(x)===norm(v))){$('pErr').textContent='Do not write the year in the model name. You choose the year in the next step.';return}const same=known.find(x=>norm(x)===norm(v));W.pattern=same||v;go(3)};
   }
   else if(s==='lisr'){
     const known=uniq(tyres().filter(i=>i.sz===W.size).map(i=>i.ls).filter(x=>LISR.test(x||''))).sort();
