@@ -36,6 +36,7 @@ const KEY_COL = 11;
 const SIX = ['Zone A', 'Zone B', 'Zone C - Lower', 'Zone C - Upper', 'Zone D - Lower', 'Zone D - Upper'];
 const ZONES = { 'Al Quoz': SIX, 'DIP': ['Zone A'] };
 const LOC_CODE = { 'Al Quoz': 'AQ', 'DIP': 'DIP' };
+const BATTERY_ZONES = { 'Al Quoz': ['Zone D - Lower'] }; // batteries are only stored here
 
 function doGet() {
   return out({ ok: true, app: 'mathyo stock count' });
@@ -152,6 +153,7 @@ function handle(e) {
       const d = req.row || {};
       const zone = String(d.zone || '');
       if (!counting || counting.zone !== zone) return out({ ok: false, error: 'zone closed' });
+      if (String(d.cat || '').indexOf('Battery') === 0 && (BATTERY_ZONES[loc] || []).indexOf(zone) < 0) return out({ ok: false, error: 'Batteries are only counted in Al Quoz, Zone D - Lower.' });
       if (old && (String(old[0]) !== loc || String(old[11]) !== wave.id)) return out({ ok: false, error: 'not allowed' });
       const qty = Math.max(0, Math.floor(Number(d.qty) || 0));
       const vals = [

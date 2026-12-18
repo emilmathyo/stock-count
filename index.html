@@ -227,7 +227,7 @@ header :focus-visible{outline-color:#fff}
 <div id="ask" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT"></h3><p id="askP"></p><button id="askOk"></button><button id="askNo">Cancel</button></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=13"></script>
+<script src="config.js?v=14"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -237,6 +237,7 @@ const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k
 
 const SIX=['Zone A','Zone B','Zone C - Lower','Zone C - Upper','Zone D - Lower','Zone D - Upper'];
 const ZONES={'Al Quoz':SIX,'DIP':['Zone A']};
+const BATTERY_ZONES={'Al Quoz':['Zone D - Lower']}; // batteries are only stored here
 let waves={},reports={};
 const wv=()=>waves&&loc?waves[loc]:null;
 const curZone=()=>{const w=wv();const z=w&&w.zones.find(x=>x.status==='Counting');return z?z.zone:''};
@@ -348,7 +349,7 @@ $('save').addEventListener('click',async()=>{
   saving=true;refresh();
   d.wave=w.id;
   try{await db.doc('stock/'+idOf(d.vref,loc,zone,w.id)).set(d);toast(`Saved: ${d.qty} × ${d.product} (${d.variant}) in ${zone}`);$('q').value='';search();back()}
-  catch(e){if(e.message==='bad session'){logout('Please enter your PIN again.')}else if(e.message==='not allowed')toast('You cannot save for this location.',1);else if(e.message==='zone closed'){toast('This zone is closed. Start a zone first.',1);pull()}else toast('Not saved. Check internet and try again.',1)}
+  catch(e){if(e.message==='bad session'){logout('Please enter your PIN again.')}else if(e.message==='not allowed')toast('You cannot save for this location.',1);else if(e.message==='zone closed'){toast('This zone is closed. Start a zone first.',1);pull()}else toast(e.message==='net'||!e.message?'Not saved. Check internet and try again.':'Not saved: '+e.message,1)}
   saving=false;refresh();
 });
 
@@ -632,7 +633,9 @@ function drawWave(){
     return `<div class="zrow"><div><b>${esc(zn)}</b><small>Not counted yet</small></div>${z0?'<span></span>':`<button class="zbtn" data-a="startZone" data-z="${esc(zn)}">Start</button>`}</div>`};
   box.innerHTML=`<div class="wcard${z0?' slim':''}">${z0?`<div class="now"><span><small>Counting now</small><b>${esc(z0)}</b></span><button data-a="finishZone" data-z="${esc(z0)}">Zone finished</button></div>`:''}${z0?`<details><summary class="zlink" style="display:block;cursor:pointer">All zones · ${done} of ${zs.length} done</summary>${zs.map(row).join('')}</details>`:`<h2>Count wave ${esc(w.id)}</h2><p class="sub">Started by ${esc(w.startedBy)} · ${esc(tm(w.startedAt))} · ${done} of ${zs.length} zones done</p>${zs.map(row).join('')}${mgr?'<button class="zlink wide" data-a="closeWave">Close this count wave</button>':''}`}</div>`;
   area.hidden=!z0;if(!z0&&sel)back();
+  kindRule();
 }
+function kindRule(){const ok=(BATTERY_ZONES[loc]||[]).includes(curZone());$('kind').hidden=!ok;if(!ok&&kind==='B')setKind('T')}
 $('wave').addEventListener('click',async e=>{
   const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,z=b.dataset.z||'',w=wv();
   if(a==='startWave'&&await ask('Start a count wave at '+loc+'?','The team can then count '+loc+' zone by zone. Each wave starts from zero.','Start count wave'))act(a,'','Count wave started');
