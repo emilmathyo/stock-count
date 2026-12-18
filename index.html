@@ -275,7 +275,7 @@ header :focus-visible{outline-color:#fff}
 <div id="ask" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT"></h3><p id="askP"></p><button id="askOk"></button><button id="askNo">Cancel</button></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=22"></script>
+<script src="config.js?v=23"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -615,7 +615,8 @@ $('more').addEventListener('click',()=>{showAll=true;renderDone()});
 $('done').addEventListener('click',async e=>{
   const ed=e.target.closest('[data-e]');if(ed){editRow(ed.dataset.e);return}
   const b=e.target.closest('.del');if(!b||!db)return;
-  if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again';setTimeout(()=>{if(b.isConnected){b.dataset.sure='';b.textContent='Delete'}},3000);return}
+  const r=rows.get(b.dataset.id);
+  if(!await ask('Delete this count?',r?`${r.qty} × ${r.product} (${r.variant})${r.zone?' in '+r.zone:''}\n\nThis removes it from the stock count.`:'This removes it from the stock count.','Yes, delete'))return;
   try{await db.doc('stock/'+b.dataset.id).delete();toast('Deleted')}catch(err){toast(err.message==='zone closed'?'This zone is finished. Tap Reopen to fix first.':'Could not delete. '+(err.message==='net'?'Check internet.':err.message),1)}
 });
 
