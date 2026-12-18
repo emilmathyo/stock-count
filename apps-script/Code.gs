@@ -21,6 +21,11 @@
  * Every wave stays in the sheet.
  * Every save, delete and zone step is written to the Activity Log under the person's name.
  *
+ * Added Products tab (made by the script): a tyre or battery the team adds in the app, or a new year for a tyre,
+ * is written here once. Every phone then finds it in search like any other product.
+ * Columns: Type | Product | Reference | Brand | Size | Load/Speed or Ah | Model | Years | Added by | Added at | Shop | Office
+ * Office column: write "Added" once it is in the Product Master, or "Remove" to take a wrong one out of the app.
+ *
  * Login: the PIN is sent once. The phone then gets a session pass that works until midnight (Dubai time),
  * so the PIN is never stored on the phone. Changing a PIN or setting Active to No blocks the person at once.
  *
@@ -33,6 +38,7 @@ const USERS_TAB = 'Users';
 const LOG_TAB = 'Activity Log';
 const WAVES_TAB = 'Waves';
 const ZONES_TAB = 'Zone Status';
+const ADDED_TAB = 'Added Products'; // tyres and batteries the team added; the app shows them in search for everyone
 const COLS = 12; // A Location ... J Counted at, K Key, L Wave
 const KEY_COL = 11;
 const SIX = ['Zone A', 'Zone B', 'Zone C - Lower', 'Zone C - Upper', 'Zone D - Lower', 'Zone D - Upper'];
@@ -173,6 +179,7 @@ function handle(e) {
       ];
       if (row) sh.getRange(row, 1, 1, COLS).setValues([vals]);
       else sh.appendRow(vals);
+      if (d.isNew) rememberProduct(ss, d, user.name, loc);
       log(ss, user.name, old ? 'Updated' : 'Added', vals, old ? old[7] : '', qty);
       return out({ ok: true });
     }
@@ -206,7 +213,7 @@ function snapshot(ss, sh, user) {
   });
   const reports = {};
   if (user.role === 'Manager') user.locations.forEach(loc => { reports[loc] = lastReport(ss, loc); });
-  return { user: pub(user), rows: readAll(sh, user, waves), waves: waves, reports: reports };
+  return { user: pub(user), rows: readAll(sh, user, waves), waves: waves, reports: reports, added: readAdded(ss) };
 }
 
 function openWave(ss, loc) {
@@ -481,6 +488,51 @@ function readAll(sh, user, waves) {
       at: v[9] instanceof Date ? v[9].toISOString() : String(v[9]),
       key: String(v[10]), wave: String(v[11]),
       isNew: (String(v[2]).match(/\((NEW[^)]*)\)/) || [])[1] || ''
+    }));
+}
+
+// Added Products: one row per reference; a new year for a tyre is added to the Years cell.
+function addedTab(ss) {
+  let sh = ss.getSheetByName(ADDED_TAB);
+  if (!sh) {
+    sh = ss.insertSheet(ADDED_TAB);
+    sh.getRange(1, 1, 1, 12).setValues([['Type', 'Product', 'Reference', 'Brand', 'Size', 'Load/Speed or Ah', 'Model', 'Years', 'Added by', 'Added at', 'Shop', 'Office']]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function rememberProduct(ss, d, name, loc) {
+  const m = d.meta || {};
+  const battery = String(d.cat || '').indexOf('Battery') === 0;
+  const ref = String(d.ref || '').slice(0, 80);
+  if (!ref || !d.product) return;
+  const year = battery ? '' : String(d.variant || '').replace(/\D/g, '').slice(0, 4);
+  const sh = addedTab(ss);
+  const last = sh.getLastRow();
+  const refs = last > 1 ? sh.getRange(2, 3, last - 1, 1).getValues() : [];
+  for (let i = 0; i < refs.length; i++) {
+    if (String(refs[i][0]) !== ref) continue;
+    if (!year) return;
+    const cell = sh.getRange(i + 2, 8);
+    const years = String(cell.getValues()[0][0] || '').split(/[,\s]+/).filter(Boolean);
+    if (years.indexOf(year) < 0) { years.push(year); years.sort().reverse(); cell.setValues([[years.join(', ')]]); }
+    return;
+  }
+  sh.appendRow([battery ? 'Battery' : 'Tyre', txt(d.product), txt(ref), txt(m.brand), txt(m.sz), txt(m.ls), txt(m.pattern), year, name, new Date(), loc, '']);
+}
+
+function readAdded(ss) {
+  const sh = ss.getSheetByName(ADDED_TAB);
+  if (!sh) return [];
+  const last = sh.getLastRow();
+  if (last < 2) return [];
+  return sh.getRange(2, 1, last - 1, 12).getValues()
+    .filter(v => v[2] && v[1] && !/^remove/i.test(String(v[11])))
+    .map(v => ({
+      c: String(v[0]).indexOf('Battery') === 0 ? 'B' : 'T', name: String(v[1]), ref: String(v[2]).replace(/^'/, ''),
+      brand: String(v[3]).replace(/^'/, ''), sz: String(v[4]).replace(/^'/, ''), ls: String(v[5]).replace(/^'/, ''),
+      pattern: String(v[6]).replace(/^'/, ''), years: String(v[7]).split(/[,\s]+/).filter(y => /^\d{4}$/.test(y))
     }));
 }
 

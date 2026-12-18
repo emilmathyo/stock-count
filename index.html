@@ -269,7 +269,7 @@ header :focus-visible{outline-color:#fff}
 <div id="ask" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT"></h3><p id="askP"></p><button id="askOk"></button><button id="askNo">Cancel</button></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=18"></script>
+<script src="config.js?v=19"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -310,8 +310,27 @@ fetch('products.json').then(async r=>{
   for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('status').textContent='Loading product list… '+Math.round(got/1024)+' KB'}
   const txt=new TextDecoder().decode(await new Blob(parts).arrayBuffer());
   items=JSON.parse(txt).map(([c,name,ref,brand,size,vars,pattern])=>({c,name,ref,brand,vars:vars.map(v=>typeof v==='string'?[v,ref+'-'+v.slice(-2)]:v),pattern:pattern||'',sz:name.split(' ')[0],ls:name.split(' ')[1]||'',key:norm(name)+' '+norm(size)+' '+norm(ref)+' '+name.toLowerCase()}));
-  buildVocab();search();
+  loaded=true;mergeAdded();
 }).catch(()=>{$('status').textContent='Could not load the product list. Pull down to reload the page.'});
+
+/* products the team added (Added Products tab) – shown in search for everyone */
+let added=jget2('mt_added')||[],loaded=false;
+function jget2(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
+function mergeAdded(){
+  if(!loaded)return;
+  const byRef=new Map(items.map(it=>[it.ref,it]));
+  for(const a of added){
+    const yrs=a.c==='T'?[...new Set([...a.years,'2026','2025','2024'])].sort().reverse():[];
+    let it=byRef.get(a.ref);
+    if(it){if(a.c==='T')for(const y of yrs)if(!it.vars.some(v=>v[0]===y))it.vars.push([y,a.ref+'-'+y.slice(-2)]);if(a.c==='T')it.vars.sort((x,y)=>String(y[0]).localeCompare(String(x[0])));continue}
+    it={c:a.c,name:a.name,ref:a.ref,brand:a.brand,pattern:a.pattern||'',sz:a.sz||a.name.split(' ')[0],ls:a.ls||a.name.split(' ')[1]||'',added:true,
+      vars:a.c==='T'?yrs.map(y=>[y,a.ref+'-'+y.slice(-2)]):[['Standard',a.ref]],key:''};
+    it.key=norm(it.name)+' '+norm(it.sz)+' '+norm(it.ref)+' '+norm(it.brand+' '+it.pattern)+' '+it.name.toLowerCase();
+    items.push(it);byRef.set(it.ref,it);
+  }
+  buildVocab();if(!sel)search();
+}
+function setAdded(list){if(!Array.isArray(list))return;const t=JSON.stringify(list);if(t===JSON.stringify(added))return;added=list;try{localStorage.setItem('mt_added',t)}catch(e){}mergeAdded()}
 
 /* typo-tolerant search: words that match nothing are swapped for the closest brand or model words */
 let vocab=[];
@@ -358,7 +377,7 @@ $('results').addEventListener('click',e=>{const b=e.target.closest('button');if(
 
 function choose(it){
   sel=it;year=it.vars.length===1?it.vars[0]:null;
-  $('pName').textContent=it.name;$('pRef').textContent=it.isNew?(it.c==='B'?'NEW battery':'NEW tyre')+' – office will add it to the product list':it.ref;
+  $('pName').textContent=it.name;$('pRef').textContent=it.isNew?(it.c==='B'?'NEW battery':'NEW tyre')+' – everyone will find it after you save':it.added?'Added by the team · '+it.ref:it.ref;
   $('years').innerHTML=it.vars.map((v,i)=>`<button class="chip" data-i="${i}" aria-pressed="${year===v}">${esc(v[0])}${v[2]?' (new)':''}</button>`).join('');
   $('yearStep').hidden=$('years').hidden=it.c==='B';
   $('qty').value=1;paintZ();
@@ -387,7 +406,7 @@ $('save').addEventListener('click',async()=>{
   if(!sel||!year||!loc||!zone||!w||!db||saving)return;
   if(!user)return;const by=user.name;
   const nw=sel.isNew?'NEW product':year[2]==='new'?'NEW year':'';
-  const d={cat:(sel.c==='B'?'Battery':'Tyre')+(nw?' ('+nw+')':''),isNew:nw,product:sel.name,ref:sel.ref,variant:year[0],vref:year[1],qty:qv(),loc,zone,by,at:new Date().toISOString()};
+  const d={meta:nw?{brand:sel.brand,pattern:sel.pattern,sz:sel.sz,ls:sel.ls}:undefined,cat:(sel.c==='B'?'Battery':'Tyre')+(nw?' ('+nw+')':''),isNew:nw,product:sel.name,ref:sel.ref,variant:year[0],vref:year[1],qty:qv(),loc,zone,by,at:new Date().toISOString()};
   saving=true;refresh();
   d.wave=w.id;
   try{await db.doc('stock/'+idOf(d.vref,loc,zone,w.id)).set(d);toast(`Saved: ${d.qty} × ${d.product} (${d.variant}) in ${zone}`);$('q').value='';search();back()}
@@ -638,6 +657,7 @@ function applySnap(j){
   if(j.waves){waves=j.waves;ls.set('mt_waves',JSON.stringify(waves))}
   if(j.reports)reports=j.reports;
   if(j.rows)keep(j.rows);
+  if(j.added)setAdded(j.added);
   paintZ();drawWave();title();renderDone();refresh();
 }
 /* interactive report (managers) */
@@ -789,7 +809,7 @@ $('wave').addEventListener('click',async e=>{
 function onLogin(u,list,fresh,wvs){user=u;waves=wvs||{};document.querySelector('.shop .lbl').textContent=u.role==='Manager'?'Managing':'Shop';$('pinBox').hidden=true;$('hello').textContent=u.name;$('av').textContent=u.name.trim().charAt(0).toUpperCase();$('ubar').hidden=false;keep(list);db=adapter;drawLocs();renderDone();refresh();if(!fresh)pull()}
 async function login(v){
   $('pinErr').textContent='Checking…';
-  try{const j=await call('login',{pin:v});tok=j.token;exp=j.exp;ls.set('mt_tok',tok);ls.set('mt_exp',String(exp));ls.set('mt_user',JSON.stringify(j.user));ls.set('mt_waves',JSON.stringify(j.waves||{}));onLogin(j.user,j.rows,true,j.waves)}
+  try{const j=await call('login',{pin:v});tok=j.token;exp=j.exp;ls.set('mt_tok',tok);ls.set('mt_exp',String(exp));ls.set('mt_user',JSON.stringify(j.user));ls.set('mt_waves',JSON.stringify(j.waves||{}));setAdded(j.added);onLogin(j.user,j.rows,true,j.waves)}
   catch(err){askPin(err.message==='bad pin'?'Wrong PIN. Try again.':err.message==='locked'?'Too many wrong PINs. Wait 15 minutes.':err.message==='net'?'No internet connection. Try again.':'Problem: '+err.message)}
 }
 $('keys').addEventListener('click',e=>{

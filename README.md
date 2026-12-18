@@ -84,3 +84,8 @@ Anyone can tap **Reopen to fix** on a finished zone while the count wave is open
 
 ## Dashboard (Geema)
 Tap **Dashboard** on the shop screen to see every count wave for that shop, the stock in each zone for the latest wave (sort by zone, most stock or biggest change), a table of zones across the last 4 waves, and each wave's report.
+
+## Tyres and batteries the team adds
+When someone adds a tyre or battery that is not in the list (or a new year for a tyre), it is saved once in the **Added Products** tab of the stock sheet. From then on everyone finds it in search, marked "Added by the team".
+- Office column: write **Added** once it is in the Product Master, or **Remove** to take a wrong entry out of the app.
+- Next time products.json is rebuilt from the Product Master, added items that are now in the master are found there as normal.
