@@ -378,7 +378,7 @@ details>summary.zlink::after{content:"▾"}details[open]>summary.zlink::after{co
 <div id="busy" hidden><div class="bx"><span class="tyre big"></span><b id="busyT">Please wait…</b></div></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=35"></script>
+<script src="config.js?v=36"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -538,8 +538,11 @@ const ahOf=n=>((String(n).match(/(\d+)\s*Ah/i)||[])[1]||'');
 const techOf=n=>((String(n).match(/\b(EFB|AGM)\b/i)||[])[1]||'').toUpperCase();
 const tyres=()=>items.filter(i=>i.c==='T');
 const uniq=a=>[...new Set(a.filter(Boolean))];
-const LISR=/^(\d{2,3}(\/\d{2,3})?(ZR|[JKLMNPQRSTUHVWYZ])|\d{1,2}PR)$/;
-const TRUCK=/^(\d{1,4}(\.\d{1,2})?(\/\d{2})?|\d{2}X\d{1,2}(\.\d{1,2})?)[R-]\d{2}(\.5)?C?$/;
+const LISR=/^(\d{2,3}(\/\d{2,3})?(ZR|[JKLMNPQRSTUHVWYZ])|\d{1,2}PR|SOLID)$/;
+const TRUCK=/^(\d{1,4}(\.\d{1,2})?(\/\d{1,2}(\.\d{1,2})?)?|\d{2}X\d{1,2}(\.\d{1,2})?)[R-]\d{1,2}(\.5)?C?$/;
+// common forklift / industrial / skid-steer sizes, so the team can tap them
+const IND_SIZES=['4.00-8','5.00-8','15X4.5-8','16X6-8','18X7-8','140/55-9','6.00-9','6.90/6.00-9','21X8-9','200/50-10','6.50-10','23X9-10','23X10-12','7.00-12','27X10-12','250-15','300-15','7.00-15','7.50-15','8.25-15','28X9-15','10-16.5','12-16.5','14-17.5','15-19.5','8.25-20','10.00-20','12.00-20','12.00-24'];
+const IND_BRANDS=['BKT','TVS Eurogrip','Vikrant','JK Tyre','MRF','Apollo','CEAT','Solideal','Camso','Trelleborg','Continental','Galaxy','Ascenso','Armour','Marcher','Superguider','Rockbuster','Advance','Wonderland','Starco','Nexen','Hankook'];
 // A typed brand close to a known one ("Brodgestone") is checked before it becomes a new brand.
 // a year typed into a name (2026, RP682026) – the year is chosen in its own step
 function hasYear(v){return (String(v).match(/\d+/g)||[]).some(d=>{const y=+d.slice(-4);return d.length>=4&&y>=2010&&y<=2035})}
@@ -617,9 +620,12 @@ function drawW(){
   }
   else if(s==='size'){
     if(W.truck){
-      b.innerHTML=`<h3>Type the truck or bus size</h3><p class="hint">Exactly as on the tyre. Examples: <b>1000R20</b>, <b>10.00R20</b>, <b>315/80R22.5</b>, <b>12R22.5</b>, <b>7.50R16</b></p><input id="tS" autocomplete="off" autocapitalize="characters" value="${esc(W.tS||'')}"><p class="err" id="tErr"></p><button class="next" id="tNext">Next</button><button class="link" id="tBack">Back to the size list</button>`;
+      b.innerHTML=`<h3>Truck, bus, forklift or industrial size</h3><p class="hint">Tap the size, or type it exactly as on the tyre. Examples: <b>1000R20</b>, <b>315/80R22.5</b>, <b>6.00-9</b>, <b>6.90/6.00-9</b>, <b>28x9-15</b>. Words like IND or SOLID are not part of the size.</p>
+      <div class="grid" id="tL">${IND_SIZES.map(z=>`<button class="chip" data-z="${esc(z)}">${esc(z)}</button>`).join('')}</div>
+      <input id="tS" autocomplete="off" autocapitalize="characters" placeholder="Or type the size" value="${esc(W.tS||'')}"><p class="err" id="tErr"></p><button class="next" id="tNext">Next</button><button class="link" id="tBack">Back to the size list</button>`;
+      $('tL').onclick=e=>{const x=e.target.closest('button');if(!x)return;W.size=x.dataset.z;go(1)};
       $('tBack').onclick=()=>{W.truck=false;drawW()};
-      $('tNext').onclick=()=>{const v=$('tS').value.trim().toUpperCase().replace(/\s+/g,'');W.tS=v;
+      $('tNext').onclick=()=>{const v=$('tS').value.trim().toUpperCase().replace(/\s+/g,'').replace(/(IND|SOLID|TT|TL)$/,'');W.tS=v;
         if(!TRUCK.test(v)){$('tErr').textContent='This does not look like a tyre size. Check the tyre and type it again.';return}
         W.size=v;go(1)};
       return;
@@ -639,8 +645,8 @@ function drawW(){
         W.size=(r?`${w}/${r}R${rim}`:`${w}R${rim}`)+(W.mC?'C':'');go(1)};
       return;
     }
-    b.innerHTML=`<h3>What size is on the tyre?</h3><p class="hint">Type only the numbers. Example: 205/55R16 \u2192 <b>2055516</b></p><input id="wq" inputmode="numeric" autocomplete="off" placeholder="2055516" value="${esc(W.sq||'')}"><div class="grid" id="wl"></div><button class="link" id="mOpen">My size is not in this list</button><button class="link" id="tOpen">Truck or bus tyre (like 1000R20)</button>`;
-    const all=uniq(tyres().map(i=>i.sz)).sort();
+    b.innerHTML=`<h3>What size is on the tyre?</h3><p class="hint">Type only the numbers. Example: 205/55R16 \u2192 <b>2055516</b></p><input id="wq" inputmode="numeric" autocomplete="off" placeholder="2055516" value="${esc(W.sq||'')}"><div class="grid" id="wl"></div><button class="link" id="mOpen">My size is not in this list</button><button class="link" id="tOpen">Truck, bus or forklift tyre (like 1000R20, 6.00-9)</button>`;
+    const all=uniq(tyres().map(i=>i.sz).concat(IND_SIZES)).sort();
     const paint=()=>{const t=norm($('wq').value);W.sq=$('wq').value;const m=t?all.filter(z=>norm(z).replace('r','').includes(t.replace('r',''))||norm(z).includes(t)):[];
       $('wl').innerHTML=t?(m.slice(0,30).map(z=>`<button class="chip" data-z="${esc(z)}" aria-pressed="${W.size===z}">${esc(z)}</button>`).join('')||'<p class="hint">No size like this in the list.</p>'):(W.size?`<button class="chip" data-z="${esc(W.size)}" aria-pressed="true">${esc(W.size)}</button>`:'')};
     $('wq').oninput=paint;paint();
@@ -649,7 +655,7 @@ function drawW(){
     $('tOpen').onclick=()=>{W.truck=true;drawW()};
   }
   else if(s==='brand'){
-    const all=uniq(tyres().map(i=>i.brand)).sort((a,c)=>a.localeCompare(c));
+    const all=uniq(tyres().map(i=>i.brand).concat(IND_BRANDS)).sort((a,c)=>a.localeCompare(c));
     if(W.otherBrand){
       b.innerHTML=`<h3>Type the brand name</h3><p class="hint">Write it exactly as on the tyre. Example: Michelin</p><input id="ob" autocomplete="off" value="${esc(W.brand||'')}"><p class="err" id="obErr"></p><button class="next" id="obNext">Next</button><button class="link" id="obList">Back to the brand list</button>`;
       $('obList').onclick=()=>{W.otherBrand=false;drawW()};
@@ -673,7 +679,7 @@ function drawW(){
   }
   else if(s==='lisr'){
     const known=uniq(tyres().filter(i=>i.sz===W.size).map(i=>i.ls).filter(x=>LISR.test(x||''))).sort();
-    b.innerHTML=`<h3>Load and speed code</h3><p class="hint">Right after the size on the tyre. Numbers + letter. Example: 205/55R16 <b>91V</b>. Truck tyres: <b>146/143K</b> or ply rating like <b>16PR</b>.</p><div class="grid" id="ll">${known.map(x=>`<button class="chip" data-l="${esc(x)}" aria-pressed="${W.lisr===x}">${esc(x)}</button>`).join('')}</div><input id="lq" autocomplete="off" autocapitalize="characters" placeholder="Or type it, e.g. 91V" value="${esc(W.lisr||'')}"><p class="err" id="lErr"></p><button class="next" id="lNext">Next</button>`;
+    b.innerHTML=`<h3>Load and speed code</h3><p class="hint">Right after the size on the tyre. Numbers + letter. Example: 205/55R16 <b>91V</b>. Truck tyres: <b>146/143K</b> or ply rating like <b>16PR</b>. Forklift: ply rating like <b>12PR</b>, or <b>SOLID</b> for solid tyres.</p><div class="grid" id="ll">${known.map(x=>`<button class="chip" data-l="${esc(x)}" aria-pressed="${W.lisr===x}">${esc(x)}</button>`).join('')}</div><input id="lq" autocomplete="off" autocapitalize="characters" placeholder="Or type it, e.g. 91V" value="${esc(W.lisr||'')}"><p class="err" id="lErr"></p><button class="next" id="lNext">Next</button>`;
     $('ll').onclick=e=>{const x=e.target.closest('button');if(!x)return;W.lisr=x.dataset.l;go(4)};
     $('lNext').onclick=()=>{const v=$('lq').value.trim().toUpperCase().replace(/\s+/g,'');if(!LISR.test(v)){$('lErr').textContent='Write numbers then the speed letter, like 91V or 146/143K. Truck tyre with only PR? Write it like 16PR.';return}W.lisr=v;go(4)};
   }
@@ -839,7 +845,7 @@ const KNOWN_BRANDS=('Michelin,BFGoodrich,Kleber,Uniroyal,Bridgestone,Firestone,D
  +'Landsail,Landspider,Three-A,Aptany,Rapid,Haida,Habilead,Kapsen,Joyroad,Annaite,Boto,Copartner,Golden Crown,Torque,Royal Black,Compasal,Sunfull,Arivo,Gripmax,Delinte,Wanli,Windforce,Firemax,'
  +'Dynamo,Hilo,Jinyu,Aoteli,Prinx,Zmax,Itaro,Saferich,Ilink,Grenlander,Mazzini,Tracmax,Fortune,Duraturn,Antares,Evergreen,Advance,Samson,Taitong,Long March,Sportrak,Amberstone,Constancy,'
  +'Doupro,Goldpartner,Fronway,Rotalla,Zextour,Bearway,Leao,Kinforest,Zeetex,Zelda,Vitour,Tomket,Neolin,Maxen,Matrax,Kustone,Galaxia,Forceland,Fullrun,Frztrac,Venompower,Winrun,Arroyo,'
- +'Armstrong,Atturo,Seam Tyre,Toyo,Riken,Tigar,Kormoran,Kenda,Lionhart,Ironman,Hercules,Infinity,Roadking,Superia,Sonar,Dextero,Rovelo,Wideway,Bridgeway,Michelin X,Titan,Galaxy,Mitas,Trelleborg'
+ +'TVS Eurogrip,TVS,Vikrant,Solideal,Camso,Ascenso,Armour,Marcher,Superguider,Rockbuster,Wonderland,Starco,Armstrong,Atturo,Seam Tyre,Toyo,Riken,Tigar,Kormoran,Kenda,Lionhart,Ironman,Hercules,Infinity,Roadking,Superia,Sonar,Dextero,Rovelo,Wideway,Bridgeway,Michelin X,Titan,Galaxy,Mitas,Trelleborg'
 ).split(',');
 // does a size look like a real tyre size?
 function sizeOk(sz){
@@ -848,6 +854,7 @@ function sizeOk(sz){
   if(m){const w=+m[1],a=+m[2],r=+m[3];return w>=125&&w<=455&&w%10===5&&a>=25&&a<=95&&a%5===0&&((r>=10&&r<=26&&r%1===0)||[17.5,19.5,22.5,24.5].includes(r))}
   m=v.match(/^(\d{3})R(\d{2})C?$/);if(m){const w=+m[1];return w%10===5&&w>=125&&w<=235&&+m[2]>=12&&+m[2]<=17}
   if(/^\d{2}X\d{1,2}(\.\d{1,2})?R\d{2}(LT)?$/.test(v))return true;
+  if(IND_SIZES.includes(v)||/^(\d{1,2}(\.\d{2})?(\/\d{1,2}(\.\d{2})?)?|\d{2}X\d{1,2}(\.\d)?|\d{3}(\/\d{2})?)-\d{1,2}(\.5)?$/.test(v))return true;
   m=v.match(/^(\d{1,4}(?:\.\d{2})?)R(\d{2}(?:\.5)?)$/);
   if(m){const w=parseFloat(m[1]);return ['6.00','6.50','7.00','7.50','8.25','9.00','10.00','11.00','12.00','14.00','1000','1100','1200','11','12','13','14'].includes(m[1])||[6,6.5,7,7.5,8.25,9,10,11,12,13,14].includes(w)}
   return false;
@@ -1004,6 +1011,7 @@ function sizeKey(sz){ // rim, width, profile – the order of a tyre book
   m=v.match(/^(\d{2})X(\d{1,2}(?:\.\d+)?)R(\d{2})/);if(m)return[+m[3],+m[1]*25.4,+m[2]];
   m=v.match(/^(\d{1,2}(?:\.\d{2})?|\d{4})R(\d{2}(?:\.5)?)/);if(m){let w=+m[1];if(w>=100&&!/\./.test(m[1]))w=w/100;return[+m[2],w*25.4,100]}
   m=v.match(/^(\d{3})R(\d{2})/);if(m)return[+m[2],+m[1],100];
+  m=v.match(/^(\d+(?:\.\d+)?)\D.*[-R](\d{1,2}(?:\.5)?)C?$/)||v.match(/^(\d+(?:\.\d+)?)-(\d{1,2}(?:\.5)?)$/);if(m){let w=+m[1];if(w<30)w*=25.4;return[+m[2],w,100]}
   return[999,0,0];
 }
 function rimOf(sz){const k=sizeKey(sz);return k[0]===999?'Other':'R'+k[0]}
