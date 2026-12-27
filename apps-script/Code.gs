@@ -99,6 +99,7 @@ function handle(e) {
 
   if (req.action === 'logout') {
     PropertiesService.getScriptProperties().deleteProperty('s_' + String(req.token));
+    endPass(ss, String(req.token));
     return out({ ok: true });
   }
   if (req.action === 'list') return out(Object.assign({ ok: true }, snapshot(ss, sh, user)));
@@ -466,7 +467,7 @@ function users(ss) {
   const last = sh.getLastRow();
   const list = last < 2 ? [] : sh.getRange(2, 1, last - 1, 6).getValues()
     .filter(r => String(r[0]).trim() && String(r[3]).trim().toLowerCase() !== 'no')
-    .filter(r => /^\d{4,6}$/.test(String(r[1]).trim())) // a row without a real 4–6 digit PIN can never log in
+    .filter(r => /^\d{4,6}$|^h:[0-9a-f]{40}$/.test(String(r[1]).trim())) // a row without a PIN can never log in. h: is a hidden PIN, it opens nothing here
     .map(r => ({
       name: String(r[0]).trim(),
       pin: String(r[1]).trim().padStart(4, '0'),
@@ -489,10 +490,28 @@ function fromSession(ss, token) {
   const t = String(token || '');
   if (!/^[0-9a-f-]{40,100}$/.test(t)) return null;
   const raw = PropertiesService.getScriptProperties().getProperty('s_' + t);
-  if (!raw) return null;
+  if (!raw) return fromPass(ss, t);
   const s = JSON.parse(raw);
   if (Date.now() > s.exp) { PropertiesService.getScriptProperties().deleteProperty('s_' + t); return null; }
   return users(ss).find(u => u.name === s.name && u.pin === s.pin) || null;
+}
+
+// A pass comes from the team page, after the PIN and the phone are checked there. The hidden tab Passes has only its hash.
+function passHash(t) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'pass:' + t, Utilities.Charset.UTF_8).map(b => ((b + 256) % 256).toString(16).padStart(2, '0')).join(''); }
+function fromPass(ss, t) {
+  const h = passHash(t), cache = CacheService.getScriptCache(), hit = cache.get('ps_' + h);
+  let p = hit ? JSON.parse(hit) : null;
+  if (!p) {
+    const tab = ss.getSheetByName('Passes'); if (!tab || tab.getLastRow() < 2) return null;
+    const r = tab.getRange(2, 1, tab.getLastRow() - 1, 3).getValues().find(x => String(x[0]) === h); if (!r) return null;
+    p = { name: String(r[1]), exp: Number(r[2]) }; cache.put('ps_' + h, JSON.stringify(p), 60); // a removed phone is out after one minute at most
+  }
+  if (!(Date.now() < p.exp)) return null;
+  return users(ss).find(u => u.name === p.name) || null;
+}
+function endPass(ss, t) {
+  const tab = ss.getSheetByName('Passes'), h = passHash(t); CacheService.getScriptCache().remove('ps_' + h); if (!tab || tab.getLastRow() < 2) return;
+  const i = tab.getRange(2, 1, tab.getLastRow() - 1, 1).getValues().findIndex(x => String(x[0]) === h); if (i >= 0) tab.deleteRow(i + 2);
 }
 
 function dubaiDay(d) {
