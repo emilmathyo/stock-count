@@ -30,8 +30,8 @@
  * Columns: Type | Product | Reference | Brand | Size | Load/Speed or Ah | Model | Years | Added by | Added at | Shop | Office
  * Office column: write "Added" once it is in the Product Master, or "Remove" to take a wrong one out of the app.
  *
- * Login: the PIN (4–6 digits) is sent once. 10 wrong PINs in 30 minutes pause logins for 30 minutes and email an alert. The phone then gets a session pass that works until midnight (Dubai time),
- * so the PIN is never stored on the phone. Changing a PIN or setting Active to No blocks the person at once.
+ * Login: only through team.mathyotyres.com. It checks the PIN and the phone and gives a pass until midnight (Dubai time), see fromPass.
+ * This script takes no PIN. Setting Active to No blocks the person at once.
  *
  * Optional, makes the app answer faster: Triggers (clock icon) > Add trigger > keepWarm > Time-driven > Every 10 minutes.
  */
@@ -74,24 +74,7 @@ function handle(e) {
   let user;
 
   if (req.action === 'login') {
-    // Guessing protection: 10 wrong PINs within 30 minutes pause all logins for 30 minutes,
-    // and the report emails get an alert once per pause.
-    const fails = Number(cache.get('fails') || 0);
-    if (fails >= MAX_FAILS) return out({ ok: false, error: 'locked' });
-    user = findUser(ss, req.pin);
-    if (!user) {
-      cache.put('fails', String(fails + 1), 1800);
-      if (fails + 1 >= MAX_FAILS && !cache.get('alerted')) {
-        cache.put('alerted', '1', 1800);
-        try { lockAlert(ss); } catch (err) {}
-      }
-      return out({ ok: false, error: 'bad pin' });
-    }
-    const token = Utilities.getUuid() + Utilities.getUuid();
-    const exp = nextMidnightDubai();
-    PropertiesService.getScriptProperties().setProperty('s_' + token, JSON.stringify({ name: user.name, pin: user.pin, exp: exp }));
-    cleanSessions();
-    return out(Object.assign({ ok: true, token: token, exp: exp }, snapshot(ss, sh, user)));
+    return out({ ok: false, error: 'Open Stock count from team.mathyotyres.com' }); // closed: the team page checks the PIN and the phone, and gives a pass
   }
 
   user = fromSession(ss, req.token);
